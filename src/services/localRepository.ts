@@ -144,6 +144,7 @@ export class LocalFinanceRepository implements FinanceRepository {
     data.categories = structuredClone(DEFAULT_CATEGORIES);
     data.profile = {
       initialized: true,
+      onboardingCompleted: false,
       lastUsedWalletId: "w_cash_default",
       jarBalances: createEmptyJarBalances(),
       updatedAt: now,
@@ -679,6 +680,13 @@ export class LocalFinanceRepository implements FinanceRepository {
       ...(data.profile.goldMarketPrices ?? {}),
       ...prices,
     };
+    data.profile.updatedAt = new Date().toISOString();
+    this.write(userId, data);
+  }
+
+  async completeOnboarding(userId: string): Promise<void> {
+    const data = this.read(userId);
+    data.profile.onboardingCompleted = true;
     data.profile.updatedAt = new Date().toISOString();
     this.write(userId, data);
   }

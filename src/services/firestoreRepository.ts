@@ -149,6 +149,7 @@ export class FirestoreFinanceRepository implements FinanceRepository {
             const d = snap.data() as UserProfile;
             state.profile = {
               initialized: Boolean(d.initialized),
+              onboardingCompleted: d.onboardingCompleted,
               lastUsedWalletId: d.lastUsedWalletId ?? null,
               jarBalances: { ...createEmptyJarBalances(), ...(d.jarBalances ?? {}) },
               goldMarketPrices: d.goldMarketPrices,
@@ -273,6 +274,7 @@ export class FirestoreFinanceRepository implements FinanceRepository {
 
     const profile: UserProfile = {
       initialized: true,
+      onboardingCompleted: false,
       lastUsedWalletId: starterWallets[0].id,
       jarBalances: createEmptyJarBalances(),
       updatedAt: now,
@@ -1067,6 +1069,17 @@ export class FirestoreFinanceRepository implements FinanceRepository {
         { merge: true },
       );
     });
+  }
+
+  async completeOnboarding(userId: string): Promise<void> {
+    await setDoc(
+      userProfileRef(this.db, userId),
+      {
+        onboardingCompleted: true,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true },
+    );
   }
 
   async saveFcmToken(

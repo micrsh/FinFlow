@@ -80,6 +80,7 @@ export type UpdateGoldAssetInput = Partial<
 export interface FinanceRepository {
   subscribe(userId: string, onData: (data: FinanceData) => void, onError: (err: Error) => void): () => void;
   ensureInitialized(userId: string): Promise<void>;
+  completeOnboarding(userId: string): Promise<void>;
 
   createWallet(userId: string, input: NewWalletInput): Promise<Wallet>;
   updateWallet(userId: string, walletId: string, patch: UpdateWalletInput): Promise<void>;

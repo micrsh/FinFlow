@@ -348,7 +348,7 @@ export function GoldAssetsSection() {
             return (
               <div
                 key={typeId}
-                className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 dark:bg-slate-900"
+                className="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 dark:bg-slate-900"
               >
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {meta.label}
@@ -750,7 +750,7 @@ export function GoldAssetsSection() {
               </div>
 
               {previewCostBasis > 0 && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs dark:border-emerald-800 dark:bg-emerald-950/60">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs dark:border-emerald-800 dark:bg-emerald-950/60">
                   <span className="font-medium text-emerald-800 dark:text-emerald-200">
                     Giá vốn cố định
                   </span>

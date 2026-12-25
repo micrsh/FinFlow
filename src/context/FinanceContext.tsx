@@ -46,6 +46,9 @@ interface FinanceContextValue {
     prefill?: QuickTransactionPrefill | null,
   ) => void;
   closeQuickModal: () => void;
+  pendingEditWalletId: string | null;
+  requestEditWallet: (walletId: string | null) => void;
+  completeOnboarding: () => Promise<void>;
 
   createWallet: (input: NewWalletInput) => Promise<void>;
   updateWallet: (walletId: string, patch: UpdateWalletInput) => Promise<void>;
@@ -114,6 +117,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     useState<Transaction | null>(null);
   const [quickModalPrefill, setQuickModalPrefill] =
     useState<QuickTransactionPrefill | null>(null);
+  const [pendingEditWalletId, setPendingEditWalletId] = useState<string | null>(
+    null,
+  );
 
   const repo: FinanceRepository = useMemo(() => {
     if (user?.mode === "firebase" && db) {
@@ -206,6 +212,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       setQuickModalOpen(false);
       setEditingTransaction(null);
       setQuickModalPrefill(null);
+    },
+    pendingEditWalletId,
+    requestEditWallet: (walletId) => {
+      setPendingEditWalletId(walletId);
+    },
+    completeOnboarding: async () => {
+      await repo.completeOnboarding(uid);
     },
     createWallet: async (input) => {
       await repo.createWallet(uid, input);

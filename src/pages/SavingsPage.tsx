@@ -691,7 +691,7 @@ export function SavingsPage() {
                     </div>
 
                     <div className="mt-4">
-                      <div className="mb-1 flex items-center justify-between text-xs">
+                      <div className="mb-1 flex items-center justify-between gap-2 text-xs">
                         <span className="text-slate-500 dark:text-slate-400">
                           Đã gửi{" "}
                           <strong>
@@ -739,7 +739,7 @@ export function SavingsPage() {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between">
+                  <div className="mt-4 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       {st.remainingDays > 0
                         ? `Còn ${st.remainingDays} ngày tới đáo hạn`

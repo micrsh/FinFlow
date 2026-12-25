@@ -1,6 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell, type NavTab } from "./components/layout/AppShell";
 import { AuthScreen } from "./components/layout/AuthScreen";
+import {
+  ONBOARDING_STEPS,
+  OnboardingTour,
+} from "./components/onboarding/OnboardingTour";
 import { QuickTransactionModal } from "./components/transactions/QuickTransactionModal";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { FinanceProvider, useFinance } from "./context/FinanceContext";
@@ -14,8 +18,89 @@ import { TransactionsPage } from "./pages/TransactionsPage";
 import { WalletsPage } from "./pages/WalletsPage";
 
 function AuthenticatedApp() {
-  const { loading, error } = useFinance();
+  const {
+    data,
+    loading,
+    error,
+    quickModalOpen,
+    completeOnboarding,
+    requestEditWallet,
+  } = useFinance();
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const autoOpenedRef = useRef(false);
+
+  // Tự động bật Tour 1 lần duy nhất cho tài khoản mới tạo từ v1.0.2 (onboardingCompleted === false)
+  useEffect(() => {
+    if (
+      !loading &&
+      data.profile.initialized &&
+      data.profile.onboardingCompleted === false &&
+      !autoOpenedRef.current
+    ) {
+      autoOpenedRef.current = true;
+      setTourStep(0);
+      setActiveTab("dashboard");
+      setTourOpen(true);
+    }
+  }, [loading, data.profile.initialized, data.profile.onboardingCompleted]);
+
+  const markTourDoneIfNeeded = () => {
+    if (data.profile.onboardingCompleted === false) {
+      void completeOnboarding();
+    }
+  };
+
+  const handleOpenTour = () => {
+    setTourStep(0);
+    setActiveTab("dashboard");
+    setTourOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleChangeTourStep = (nextIndex: number) => {
+    const clamped = Math.min(
+      ONBOARDING_STEPS.length - 1,
+      Math.max(0, nextIndex),
+    );
+    setTourStep(clamped);
+    setActiveTab(ONBOARDING_STEPS[clamped].tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleSkipTour = () => {
+    setTourOpen(false);
+    markTourDoneIfNeeded();
+  };
+
+  const handleFinishTour = () => {
+    setTourOpen(false);
+    markTourDoneIfNeeded();
+    setActiveTab("dashboard");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleStartInitialBalance = () => {
+    setTourOpen(false);
+    markTourDoneIfNeeded();
+    const normalWallets = data.wallets.filter(
+      (w) => !w.isArchived && w.type !== "credit",
+    );
+    const target =
+      normalWallets.find((w) => (w.initialBalance ?? 0) === 0) ??
+      normalWallets[0];
+    setActiveTab("wallets");
+    if (target) {
+      requestEditWallet(target.id);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const highlightQuickAdd =
+    tourOpen &&
+    !quickModalOpen &&
+    Boolean(ONBOARDING_STEPS[tourStep]?.highlightQuickAdd);
 
   if (loading) {
     return (
@@ -31,7 +116,12 @@ function AuthenticatedApp() {
   }
 
   return (
-    <AppShell activeTab={activeTab} onSelectTab={setActiveTab}>
+    <AppShell
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      onOpenTour={handleOpenTour}
+      highlightQuickAdd={highlightQuickAdd}
+    >
       {error && (
         <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
           Lỗi đồng bộ: {error}
@@ -45,6 +135,16 @@ function AuthenticatedApp() {
       {activeTab === "savings" && <SavingsPage />}
       {activeTab === "reports" && <ReportsPage />}
       {activeTab === "categories" && <CategoriesPage />}
+
+      <OnboardingTour
+        open={tourOpen}
+        stepIndex={tourStep}
+        paused={quickModalOpen}
+        onChangeStep={handleChangeTourStep}
+        onSkip={handleSkipTour}
+        onFinish={handleFinishTour}
+        onStartInitialBalance={handleStartInitialBalance}
+      />
 
       <QuickTransactionModal />
     </AppShell>

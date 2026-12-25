@@ -517,3 +517,83 @@ describe("Gold Asset Management Engine", () => {
     expect(nw.netWorth).toBe(31_800_000);
   });
 });
+
+describe("Onboarding lifecycle (v1.0.2)", () => {
+  it("marks new accounts onboardingCompleted=false, transitions to true, and leaves pre-v1.0.2 accounts untouched", async () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    });
+
+    try {
+      const { LocalFinanceRepository } = await import(
+        "../../services/localRepository"
+      );
+      const repo = new LocalFinanceRepository();
+
+      // 1. Tài khoản mới tạo từ v1.0.2 -> onboardingCompleted === false
+      await repo.ensureInitialized("new_user_102");
+      let latestOnboarding: boolean | undefined;
+      let unsub = repo.subscribe(
+        "new_user_102",
+        (d) => {
+          latestOnboarding = d.profile.onboardingCompleted;
+        },
+        () => {},
+      );
+      expect(latestOnboarding).toBe(false);
+
+      // 2. Hoàn tất / bỏ qua Tour -> onboardingCompleted === true và không bị reset
+      await repo.completeOnboarding("new_user_102");
+      expect(latestOnboarding).toBe(true);
+      await repo.ensureInitialized("new_user_102");
+      expect(latestOnboarding).toBe(true);
+      unsub();
+
+      // 3. Tài khoản cũ trước v1.0.2 (initialized: true, chưa có key onboardingCompleted) -> giữ undefined
+      store.set(
+        "finflow_local_v1_legacy_user_101",
+        JSON.stringify({
+          profile: {
+            initialized: true,
+            lastUsedWalletId: "w_cash_default",
+            jarBalances: { NEC: 0, LTSS: 0, EDU: 0, PLAY: 0, FFA: 0, GIVE: 0 },
+            updatedAt: "2026-12-24T00:00:00Z",
+          },
+          wallets: [],
+          categories: [],
+          transactions: [],
+          bankSavings: [],
+          flexibleSavings: [],
+          goldAssets: [],
+        }),
+      );
+      await repo.ensureInitialized("legacy_user_101");
+      let legacyOnboarding: boolean | undefined = true;
+      unsub = repo.subscribe(
+        "legacy_user_101",
+        (d) => {
+          legacyOnboarding = d.profile.onboardingCompleted;
+        },
+        () => {},
+      );
+      expect(legacyOnboarding).toBeUndefined();
+      unsub();
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
+  });
+});

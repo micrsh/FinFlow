@@ -12,7 +12,7 @@ import {
   Smartphone,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AmountInput } from "../components/common/AmountInput";
 import { Modal } from "../components/common/Modal";
 import { useAuth } from "../context/AuthContext";
@@ -62,6 +62,8 @@ export function WalletsPage() {
     updateWallet,
     deleteWallet,
     openQuickModal,
+    pendingEditWalletId,
+    requestEditWallet,
     saveFcmToken,
     deleteFcmToken,
   } = useFinance();
@@ -130,6 +132,18 @@ export function WalletsPage() {
     setError(null);
     setModalOpen(true);
   };
+
+  // Khi bấm "Nhập số dư ví ban đầu" từ bước cuối của Tour hướng dẫn, tự bật popup sửa ví
+  useEffect(() => {
+    if (!pendingEditWalletId) return;
+    const target =
+      normalWallets.find((w) => w.id === pendingEditWalletId) ??
+      normalWallets[0];
+    if (target) {
+      openEdit(target);
+      requestEditWallet(null);
+    }
+  }, [pendingEditWalletId, normalWallets, requestEditWallet]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -546,7 +560,7 @@ export function WalletsPage() {
                           style={{ width: `${s.utilizationPercent}%` }}
                         />
                       </div>
-                      <div className="mt-1.5 flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                         <span>Khả dụng: {formatVnd(s.availableLimit)}</span>
                         <span>Đã dùng {s.utilizationPercent}%</span>
                       </div>
@@ -562,15 +576,15 @@ export function WalletsPage() {
                             : "border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50"
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <span className="font-bold text-slate-900 dark:text-white">
+                          <p className="font-bold text-slate-900 dark:text-white">
                             Kỳ sao kê {stmtMonthLabel}
-                          </span>
-                          <span className="ml-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            ({formatDateVi(s.closedCycleStart)} →{" "}
-                            {formatDateVi(s.closedCycleEnd)})
-                          </span>
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            {formatDateVi(s.closedCycleStart)} →{" "}
+                            {formatDateVi(s.closedCycleEnd)}
+                          </p>
                         </div>
                         {s.isPaidInFull ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -601,7 +615,7 @@ export function WalletsPage() {
                       </div>
 
                       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                        <div className="flex items-center justify-between sm:flex-col sm:items-start">
+                        <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-0.5">
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             Chốt sao kê{" "}
                             {s.isStatementOverridden && (
@@ -614,7 +628,7 @@ export function WalletsPage() {
                             {formatVnd(s.statementAmount)}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between sm:flex-col sm:items-start">
+                        <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-0.5">
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             Đã thanh toán
                           </span>
@@ -622,7 +636,7 @@ export function WalletsPage() {
                             {formatVnd(s.paidAfterStatement)}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between sm:flex-col sm:items-start">
+                        <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-0.5">
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             Còn cần trả
                           </span>
@@ -640,17 +654,17 @@ export function WalletsPage() {
                     </div>
 
                     {/* Tầng 2: Kỳ mới chưa lên sao kê */}
-                    <div className="mt-2.5 flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-                      <div>
-                        <span className="font-medium text-slate-600 dark:text-slate-300">
+                    <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950/40">
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-600 dark:text-slate-300">
                           Chi kỳ mới (chưa sao kê)
-                        </span>
-                        <span className="ml-1.5 text-[11px] text-slate-400">
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
                           {formatDateVi(s.unbilledCycleStart)} →{" "}
                           {formatDateVi(s.unbilledCycleEnd)}
-                        </span>
+                        </p>
                       </div>
-                      <span className="font-bold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                      <span className="shrink-0 font-bold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
                         {formatVnd(s.unbilledSpending)}
                       </span>
                     </div>
@@ -867,7 +881,7 @@ export function WalletsPage() {
       >
         {reconcileCard && (
           <form onSubmit={handleSaveReconcile} className="space-y-4">
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs dark:bg-slate-800/60">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs dark:bg-slate-800/60">
               <span className="text-slate-600 dark:text-slate-300">
                 Số app tự tính theo giao dịch
               </span>

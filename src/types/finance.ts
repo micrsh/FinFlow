@@ -155,6 +155,11 @@ export interface GoldAsset {
 
 export interface UserProfile {
   initialized: boolean;
+  /**
+   * false khi vừa khởi tạo tài khoản mới từ v1.0.2 (tự bật Tour 1 lần);
+   * true sau khi hoàn tất hoặc bỏ qua Tour; undefined với tài khoản cũ trước v1.0.2.
+   */
+  onboardingCompleted?: boolean;
   lastUsedWalletId?: string | null;
   jarBalances: JarBalances;
   goldMarketPrices?: Partial<GoldMarketPrices>;

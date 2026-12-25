@@ -4,7 +4,12 @@
 
 ---
 
-## Tính năng cốt lõi (v1.0.1)
+## Tính năng cốt lõi (v1.0.2)
+
+### 0. Hướng dẫn người dùng mới (Interactive Onboarding Tour — 6 bước)
+- **Tự động khởi chạy cho tài khoản mới:** Khi người dùng tạo tài khoản mới và vào màn hình chính lần đầu, ứng dụng tự bật Tour tương tác 6 bước đi qua các màn hình thực tế (**Tổng quan → Ví & Thẻ → Nút `+` Ghi giao dịch nhanh → 6 Chiếc Hũ → Tiết kiệm & Vàng → Báo cáo & Danh mục**).
+- **Không che khuất giao diện thật:** Thẻ hướng dẫn nổi gọn ở cạnh dưới màn hình kèm thanh tiến độ `1/6 → 6/6`, nút `Quay lại / Tiếp theo / Bỏ qua`, và làm nổi bật viền sáng ở nút `+` khi tới bước Ghi giao dịch nhanh.
+- **Đồng bộ đám mây & Xem lại bất cứ lúc nào:** Lưu trạng thái `onboardingCompleted` vào `users/{uid}/meta/profile` trên Firestore (đăng nhập thiết bị khác không bị bật lại). Cung cấp nút **`?` (Hướng dẫn)** trên thanh Header mobile và Sidebar desktop để mở lại Tour khi cần, cùng nút **"Nhập số dư ví ban đầu"** ở bước cuối để mở thẳng ô nhập số dư ví mặc định.
 
 ### 1. Ghi nhận giao dịch siêu nhanh, Đa ví & Cây danh mục
 - **3 loại giao dịch:** **Chi tiêu**, **Thu nhập**, và **Chuyển khoản nội bộ** giữa các ví (không bị tính nhầm thành thu/chi hay chia 6 hũ).
@@ -74,7 +79,7 @@ FinFlow/
 │   ├── domain/               # Nghiệp vụ thuần (6 hũ, thẻ tín dụng, lãi ngày, báo cáo, xuất file) + unit tests
 │   ├── services/             # Firebase init, FirestoreRepository (ACID) & LocalRepository (chạy thử cục bộ)
 │   ├── context/              # AuthContext, ThemeContext, FinanceContext
-│   ├── components/           # Layout, AuthScreen, QuickTransactionModal, TransactionList, Modal
+│   ├── components/           # Layout, OnboardingTour, AuthScreen, QuickTransactionModal, TransactionList, Modal
 │   └── pages/                # Dashboard, Transactions, Wallets, Categories, Jars, Savings, Reports
 ```
 
@@ -132,3 +137,26 @@ npm run build
 ## Biến môi trường
 
 Xem chi tiết tại [`.env.example`](.env.example). Tất cả biến đều dùng tiền tố `VITE_FIREBASE_*` của Vite client SDK (tuyệt đối không commit file `.env` chứa thông tin dự án thật nếu không muốn lộ cấu hình).
+
+---
+
+## Lịch sử phiên bản (Changelog)
+
+### `v1.0.2`
+- **Tour hướng dẫn người dùng mới (Interactive Onboarding Tour — 6 bước):** Tự động bật 1 lần cho tài khoản mới tạo (lưu đồng bộ `onboardingCompleted` trên Firestore `users/{uid}/meta/profile`), tự chuyển qua các màn hình thực tế với thẻ hướng dẫn nổi gọn ở cạnh dưới, làm nổi bật nút `+` Ghi nhanh, kèm nút **"Nhập số dư ví ban đầu"** mở thẳng popup cập nhật ví ở bước cuối và nút **`?` (Hướng dẫn)** trên Header/Sidebar để xem lại bất cứ lúc nào.
+- **Sửa lỗi giao diện Android trên Thẻ tín dụng:** Tách khoảng ngày `DD/MM/YYYY → DD/MM/YYYY` xuống dòng phụ và bổ sung khoảng cách cố định (`gap-3`) ở mục **Chi kỳ mới (chưa sao kê)** và kỳ sao kê để nhãn và số tiền không bị dính sát nhau trên điện thoại Android.
+- **Tài liệu:** Bổ sung mục Lịch sử phiên bản (Changelog) theo từng version vào `README.md`.
+
+### `v1.0.1`
+- **Sửa hiển thị Chuyển khoản nội bộ:** Chuyển bố cục dòng giao dịch chuyển khoản sang 2 hàng để số tiền không đè lên tên ví nguồn → ví đích trên màn hình hẹp.
+- **Chuẩn hóa chỉ số Tổng quan:** Thay thẻ *"Còn lại tháng"* bằng **"Số dư ví hiện có"** phản ánh đúng tổng tiền mặt/ngân hàng/ví điện tử thực tế.
+- **Số dư ban đầu ví mặc định:** Cho phép nhập và chỉnh sửa **Số dư ban đầu** cho cả 2 ví mặc định (*Tiền mặt*, *Tài khoản ngân hàng*) kèm nút *"Nhập số dư ban đầu"*, tự động cân đối lại 6 chiếc hũ nguyên tử không lệch làm tròn VNĐ.
+- **Diễn giải 6 Chiếc Hũ & Tương thích thẻ `<button>` Android:** Bổ sung nhãn **Số dư hiện tại** kèm 3 dòng diễn giải (*Ban đầu / kỳ trước*, *Vào tháng*, *Chi tháng*) cho từng hũ; chuẩn hóa `button { align-items: stretch }` + `w-full` để khắc phục lỗi co cụm thẻ về bên trái trên Chrome Android.
+
+### `v1.0.0`
+- **Phiên bản nền tảng ban đầu:**
+  - Ghi giao dịch siêu nhanh (*Chi tiêu*, *Thu nhập*, *Chuyển khoản nội bộ*) với ô tiền chỉ nhận chữ số có dấu phẩy hàng nghìn (`50,000`) và định dạng ngày `DD/MM/YYYY`.
+  - Đa ví & Thẻ tín dụng (chọn ngày sao kê & ngày đến hạn `1..31`, tách 2 tầng *Kỳ sao kê vừa chốt* & *Chi kỳ mới*, khớp sao kê tay, nhắc hạn tự động qua **Web Push PWA + Firebase Cloud Functions** lúc `08:30` sáng giờ VN).
+  - Cây danh mục 2 cấp (*Cha → Con*), phương pháp **6 Chiếc Hũ** (`55/10/10/10/10/5`).
+  - Sổ tiết kiệm ngân hàng (`365 ngày/năm`), **Túi Thần Tài MoMo** (lãi kép ngày, thưởng x2 mỗi ngày, đối soát số dư) và danh mục **Tài sản Vàng** (*Nhẫn trơn 9999*, *Vàng miếng SJC* tự cập nhật giá mua vào từ `vang.today`).
+  - Báo cáo trực quan (Donut cha–con, cột Thu–Chi 6/12 tháng, báo cáo Lương & Thu nhập 12 tháng, xuất CSV/JSON) và giao diện PWA Light/Dark bảng màu sRGB HEX tương thích cả iOS lẫn Android cũ.

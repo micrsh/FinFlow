@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   BarChart3,
+  CircleHelp,
   Cloud,
   Download,
   FolderTree,
@@ -35,6 +36,8 @@ export type NavTab =
 interface AppShellProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onOpenTour?: () => void;
+  highlightQuickAdd?: boolean;
   children: ReactNode;
 }
 
@@ -50,7 +53,13 @@ const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof L
 
 const MOBILE_PRIMARY_TABS: NavTab[] = ["dashboard", "transactions", "jars", "savings", "reports"];
 
-export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
+export function AppShell({
+  activeTab,
+  onSelectTab,
+  onOpenTour,
+  highlightQuickAdd = false,
+  children,
+}: AppShellProps) {
   const { user, signOut } = useAuth();
   const { openQuickModal } = useFinance();
   const { resolved, toggleTheme } = useTheme();
@@ -80,7 +89,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                 FinFlow
               </span>
               <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                v1.0.1
+                v1.0.2
               </span>
             </div>
             <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
@@ -103,7 +112,11 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
           <button
             type="button"
             onClick={() => openQuickModal(null)}
-            className="flex w-full items-center justify-between rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-[0.99]"
+            className={`flex w-full items-center justify-between rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-[0.99] ${
+              highlightQuickAdd
+                ? "ring-4 ring-amber-400 ring-offset-2 ring-offset-white dark:ring-offset-slate-900"
+                : ""
+            }`}
           >
             <span className="flex items-center gap-2">
               <Plus className="h-4 w-4" />
@@ -148,7 +161,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
               Cài ứng dụng (PWA)
             </button>
           )}
-          <div className="mb-2 flex items-center justify-between px-2">
+          <div className="mb-2 flex items-center justify-between gap-2 px-2">
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
                 {user?.displayName}
@@ -157,14 +170,27 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                 {user?.email}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              title="Đổi giao diện Sáng / Tối"
-            >
-              {resolved === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onOpenTour && (
+                <button
+                  type="button"
+                  onClick={onOpenTour}
+                  className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-emerald-300"
+                  title="Xem hướng dẫn"
+                  aria-label="Xem hướng dẫn"
+                >
+                  <CircleHelp className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                title="Đổi giao diện Sáng / Tối"
+              >
+                {resolved === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
           <button
             type="button"
@@ -178,33 +204,33 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/95 px-3.5 py-2.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 lg:hidden">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-            <Wallet className="h-4 w-4" />
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 lg:hidden">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white">
+            <Wallet className="h-3.5 w-3.5" />
           </div>
-          <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+          <span className="text-sm font-bold tracking-tight text-slate-900 sm:text-base dark:text-white">
             FinFlow
           </span>
-          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-            v1.0.1
+          <span className="rounded-md bg-slate-100 px-1 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            v1.0.2
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
           {!isInstalled && (
             <button
               type="button"
               onClick={() => void handleInstallClick()}
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-emerald-700"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3 w-3 shrink-0" />
               Cài app
             </button>
           )}
           <button
             type="button"
             onClick={() => onSelectTab("wallets")}
-            className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+            className={`rounded-lg px-1.5 py-1 text-xs font-semibold transition sm:px-2 sm:py-1.5 ${
               activeTab === "wallets"
                 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/25 dark:text-emerald-300"
                 : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -215,7 +241,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
           <button
             type="button"
             onClick={() => onSelectTab("categories")}
-            className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+            className={`rounded-lg px-1.5 py-1 text-xs font-semibold transition sm:px-2 sm:py-1.5 ${
               activeTab === "categories"
                 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/25 dark:text-emerald-300"
                 : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -223,6 +249,17 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
           >
             Mục
           </button>
+          {onOpenTour && (
+            <button
+              type="button"
+              onClick={onOpenTour}
+              className="rounded-lg p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+              aria-label="Xem hướng dẫn"
+              title="Xem hướng dẫn"
+            >
+              <CircleHelp className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleTheme}
@@ -284,7 +321,11 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
         type="button"
         onClick={() => openQuickModal(null)}
         aria-label="Ghi giao dịch nhanh"
-        className="fixed right-4 bottom-20 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-xl shadow-emerald-600/35 transition hover:bg-emerald-700 active:scale-95 lg:hidden"
+        className={`fixed right-4 bottom-20 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-xl shadow-emerald-600/35 transition hover:bg-emerald-700 active:scale-95 lg:hidden ${
+          highlightQuickAdd
+            ? "z-50 animate-bounce ring-4 ring-amber-400 ring-offset-2 ring-offset-slate-50 dark:ring-offset-slate-950"
+            : "z-30"
+        }`}
       >
         <Plus className="h-7 w-7" />
       </button>

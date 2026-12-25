@@ -22,10 +22,10 @@ description: Quy tắc phân việc local subagent, đặc tả kiến trúc và
 
 ---
 
-## 3. Kiến trúc & Quy tắc nghiệp vụ FinFlow (v1.0.1)
+## 3. Kiến trúc & Quy tắc nghiệp vụ FinFlow (v1.0.2)
 
 ### Tech Stack & Nền tảng
-- **Frontend:** Vite + React + TypeScript + Tailwind CSS (PWA mobile-first + desktop responsive với icon PNG 192/512 và nút Cài app, hỗ trợ Light/Dark mode chuẩn `color-scheme`, bảng màu sRGB HEX tương thích cả trình duyệt Android cũ không hỗ trợ `oklch`, và chuẩn hóa `button { align-items: stretch }` + `w-full` cho thẻ dạng `<button>` flex-column để không bị UA stylesheet Chromium Android co cụm nội dung về bên trái).
+- **Frontend:** Vite + React + TypeScript + Tailwind CSS (PWA mobile-first + desktop responsive với icon PNG 192/512, nút Cài app và Tour hướng dẫn tương tác 6 bước cho người dùng mới + nút `?` xem lại bất cứ lúc nào; hỗ trợ Light/Dark mode chuẩn `color-scheme`, bảng màu sRGB HEX tương thích cả trình duyệt Android cũ không hỗ trợ `oklch`, chuẩn hóa `button { align-items: stretch }` + `w-full` cho thẻ `<button>` flex-column và tách dòng/giữ `gap` rõ ràng giữa nhãn với số tiền trên Android).
 - **Định dạng nhập liệu:** Ô nhập tiền chỉ nhận chữ số và phân tách dấu phẩy (`50,000`, `100,000`), không dùng biểu thức toán học; ngày hiển thị chuẩn `DD/MM/YYYY`.
 - **Backend / Lưu trữ:** Firebase (Firebase Auth: Google Sign-In + Email/Password; Cloud Firestore với offline persistence `persistentLocalCache`; Firebase Hosting; Firebase Cloud Messaging + Cloud Functions v2 `onSchedule` chạy 08:30 giờ VN gửi Web Push PWA nhắc hạn thẻ tín dụng).
 - **Multi-tenant Ready:** Mọi dữ liệu người dùng cô lập theo đường dẫn `users/{uid}/...` và bảo vệ bằng `firestore.rules` (`request.auth != null && request.auth.uid == userId`).
@@ -33,7 +33,7 @@ description: Quy tắc phân việc local subagent, đặc tả kiến trúc và
 - **Đơn vị tiền tệ:** Chỉ dùng VNĐ số nguyên (`Math.round`/`Math.floor`, không dùng số thực trôi nổi cho tiền).
 
 ### Mô hình dữ liệu Firestore (`users/{uid}/...`)
-- `users/{uid}/meta/profile`: thông tin khởi tạo (`initialized`, `lastUsedWalletId`, `jarBalances` — lưu map 6 hũ `{ NEC, LTSS, EDU, PLAY, FFA, GIVE }`, `goldMarketPrices` — giá mua vào hiện tại VNĐ/chỉ cho `ring_9999` và `sjc_bar`).
+- `users/{uid}/meta/profile`: thông tin khởi tạo (`initialized`, `onboardingCompleted?: boolean` — `false` khi tạo tài khoản mới từ v1.0.2 để tự bật Tour hướng dẫn 1 lần và chuyển thành `true` khi hoàn tất/bỏ qua, `lastUsedWalletId`, `jarBalances` — lưu map 6 hũ `{ NEC, LTSS, EDU, PLAY, FFA, GIVE }`, `goldMarketPrices` — giá mua vào hiện tại VNĐ/chỉ cho `ring_9999` và `sjc_bar`).
 - `users/{uid}/wallets/{walletId}`:
   - `type`: `'cash' | 'bank' | 'ewallet' | 'credit'`
   - Quy ước `balance`:
