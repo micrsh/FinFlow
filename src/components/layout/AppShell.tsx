@@ -75,8 +75,13 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
             <Wallet className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              FinFlow
+            <div className="flex items-center gap-1.5">
+              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                FinFlow
+              </span>
+              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                v1.0.1
+              </span>
             </div>
             <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
               {user?.mode === "firebase" ? (
@@ -180,6 +185,9 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
           </div>
           <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
             FinFlow
+          </span>
+          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            v1.0.1
           </span>
         </div>
         <div className="flex items-center gap-1">

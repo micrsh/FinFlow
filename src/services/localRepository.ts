@@ -2,6 +2,7 @@ import { DEFAULT_CATEGORIES } from "../constants/defaultCategories";
 import { addMonths, generateId, getMonthKey } from "../domain/format";
 import {
   applyJarDelta,
+  computeInitialBalanceJarDelta,
   computeTransactionJarDelta,
   createEmptyJarBalances,
   invertJarDelta,
@@ -178,9 +179,30 @@ export class LocalFinanceRepository implements FinanceRepository {
     patch: UpdateWalletInput,
   ): Promise<void> {
     const data = this.read(userId);
-    data.wallets = data.wallets.map((w) =>
-      w.id === walletId ? { ...w, ...patch } : w,
-    );
+    const now = new Date().toISOString();
+    data.wallets = data.wallets.map((w) => {
+      if (w.id !== walletId) return w;
+      if (patch.initialBalance === undefined) {
+        return { ...w, ...patch };
+      }
+      const oldInitial = Math.round(w.initialBalance ?? 0);
+      const newInitial = Math.max(0, Math.round(patch.initialBalance));
+      const delta = newInitial - oldInitial;
+      if (w.type !== "credit" && delta !== 0) {
+        const jarDelta = computeInitialBalanceJarDelta(oldInitial, newInitial);
+        data.profile.jarBalances = applyJarDelta(
+          data.profile.jarBalances,
+          jarDelta,
+        );
+        data.profile.updatedAt = now;
+      }
+      return {
+        ...w,
+        ...patch,
+        initialBalance: newInitial,
+        balance: Math.round(w.balance + delta),
+      };
+    });
     this.write(userId, data);
   }
 

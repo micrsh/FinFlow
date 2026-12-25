@@ -211,7 +211,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate("wallets")}
-              className="flex flex-col justify-between rounded-2xl border border-white/20 bg-white/15 p-3 text-left transition hover:bg-white/20"
+              className="flex w-full flex-col items-stretch justify-between rounded-2xl border border-white/20 bg-white/15 p-3 text-left transition hover:bg-white/20"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-50">
                 <Wallet className="h-3.5 w-3.5 shrink-0" />
@@ -225,7 +225,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate("savings")}
-              className="flex flex-col justify-between rounded-2xl border border-white/20 bg-white/15 p-3 text-left transition hover:bg-white/20"
+              className="flex w-full flex-col items-stretch justify-between rounded-2xl border border-white/20 bg-white/15 p-3 text-left transition hover:bg-white/20"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-50">
                 <TrendingUp className="h-3.5 w-3.5 shrink-0" />
@@ -243,7 +243,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate("wallets")}
-              className="flex flex-col justify-between rounded-2xl border border-rose-400/60 bg-rose-700 p-3 text-left shadow-sm transition hover:bg-rose-600"
+              className="flex w-full flex-col items-stretch justify-between rounded-2xl border border-rose-400/60 bg-rose-700 p-3 text-left shadow-sm transition hover:bg-rose-600"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-100">
                 <CreditCard className="h-3.5 w-3.5 shrink-0 text-white" />
@@ -259,7 +259,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate("savings")}
-              className="flex flex-col justify-between rounded-2xl border border-amber-200 bg-amber-400 p-3 text-left shadow-sm transition hover:bg-amber-300"
+              className="flex w-full flex-col items-stretch justify-between rounded-2xl border border-amber-200 bg-amber-400 p-3 text-left shadow-sm transition hover:bg-amber-300"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-900">
                 <PiggyBank className="h-3.5 w-3.5 shrink-0 text-slate-900" />
@@ -304,16 +304,16 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-400">
               <Banknote className="h-4 w-4" />
             </span>
-            <span>Còn lại tháng</span>
+            <span>Số dư ví hiện có</span>
           </div>
           <p
             className={`mt-2.5 text-xl font-bold whitespace-nowrap tabular-nums ${
-              monthStats.net >= 0
+              netWorth.normalWalletsTotal >= 0
                 ? "text-slate-900 dark:text-white"
                 : "text-rose-600 dark:text-rose-400"
             }`}
           >
-            {formatVnd(monthStats.net, true)}
+            {formatVnd(netWorth.normalWalletsTotal)}
           </p>
         </div>
       </div>
@@ -497,9 +497,9 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 key={id}
                 type="button"
                 onClick={() => onNavigate("jars")}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-800/50"
+                className="flex w-full flex-col items-stretch justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-800/50"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex w-full items-center justify-between gap-2">
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${jar.bgClass} ${jar.textClass}`}
                   >

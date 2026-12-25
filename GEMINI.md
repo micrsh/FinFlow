@@ -22,10 +22,10 @@ description: Quy tắc phân việc local subagent, đặc tả kiến trúc và
 
 ---
 
-## 3. Kiến trúc & Quy tắc nghiệp vụ FinFlow (v1)
+## 3. Kiến trúc & Quy tắc nghiệp vụ FinFlow (v1.0.1)
 
 ### Tech Stack & Nền tảng
-- **Frontend:** Vite + React + TypeScript + Tailwind CSS (PWA mobile-first + desktop responsive với icon PNG 192/512 và nút Cài app, hỗ trợ Light/Dark mode chuẩn `color-scheme` và bảng màu sRGB HEX tương thích cả trình duyệt Android cũ không hỗ trợ `oklch`).
+- **Frontend:** Vite + React + TypeScript + Tailwind CSS (PWA mobile-first + desktop responsive với icon PNG 192/512 và nút Cài app, hỗ trợ Light/Dark mode chuẩn `color-scheme`, bảng màu sRGB HEX tương thích cả trình duyệt Android cũ không hỗ trợ `oklch`, và chuẩn hóa `button { align-items: stretch }` + `w-full` cho thẻ dạng `<button>` flex-column để không bị UA stylesheet Chromium Android co cụm nội dung về bên trái).
 - **Định dạng nhập liệu:** Ô nhập tiền chỉ nhận chữ số và phân tách dấu phẩy (`50,000`, `100,000`), không dùng biểu thức toán học; ngày hiển thị chuẩn `DD/MM/YYYY`.
 - **Backend / Lưu trữ:** Firebase (Firebase Auth: Google Sign-In + Email/Password; Cloud Firestore với offline persistence `persistentLocalCache`; Firebase Hosting; Firebase Cloud Messaging + Cloud Functions v2 `onSchedule` chạy 08:30 giờ VN gửi Web Push PWA nhắc hạn thẻ tín dụng).
 - **Multi-tenant Ready:** Mọi dữ liệu người dùng cô lập theo đường dẫn `users/{uid}/...` và bảo vệ bằng `firestore.rules` (`request.auth != null && request.auth.uid == userId`).
@@ -57,8 +57,9 @@ description: Quy tắc phân việc local subagent, đặc tả kiến trúc và
    - Cloud Function `notifyCreditCardDue` chạy `30 8 * * *` (`Asia/Ho_Chi_Minh`) gửi FCM Push khi `remainingStatementDue > 0` và `daysUntilDue ∈ {5, 3, 1, 0}`, tự xóa các token FCM không còn hợp lệ.
 3. **6 chiếc hũ (tỷ lệ cố định 55/10/10/10/10/5):**
    - `NEC: 55%`, `LTSS: 10%`, `EDU: 10%`, `PLAY: 10%`, `FFA: 10%`, `GIVE: 5%`. Phần dư làm tròn VNĐ cộng vào `NEC`.
-   - Mọi giao dịch **Thu nhập** và **số dư ban đầu dương khi tạo ví thường** đều tự động chia vào 6 hũ theo tỷ lệ chuẩn.
+   - Mọi giao dịch **Thu nhập** và **số dư ban đầu dương khi tạo hoặc chỉnh sửa `initialBalance` ví thường** đều tự động chia/điều chỉnh vào 6 hũ theo tỷ lệ chuẩn trong 1 Firestore Transaction nguyên tử (hoàn tác phần chia `oldInitial` rồi chia `newInitial` để không lệch làm tròn VNĐ).
    - Mọi giao dịch **Chi tiêu** trừ vào hũ tương ứng của danh mục.
+   - Mỗi thẻ hũ hiển thị nhãn `Số dư hiện tại` kèm diễn giải 3 dòng (`Ban đầu / kỳ trước`, `Vào tháng N`, `Chi tháng N`) thỏa `Ban đầu / kỳ trước + Vào tháng − Chi tháng = Số dư hiện tại`.
 4. **Sổ tiết kiệm ngân hàng & Túi Thần Tài:**
    - Tiền lãi sổ ngân hàng: `Math.floor(principal * (annualRate / 100) / 365 * elapsedDays)`.
    - Tiền lãi Túi Thần Tài: mô phỏng lãi kép nhập gốc từng ngày theo `rateHistory`, `interestCap`, `interestDelayDays` (mặc định `T+1`, riêng khoản nạp có sẵn `isExisting = true` tính lãi ngay không chờ trễ), hỗ trợ khoản thưởng ngày `bonus` (chương trình x2 tiền lời MoMo, nhập gốc trực tiếp không trừ ví) và mốc `reconcile` để khớp số dư thực tế từng đồng. Mọi payload ghi Firestore phải loại bỏ trường `undefined`.

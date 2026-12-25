@@ -84,24 +84,26 @@ export function TransactionList({
                   key={tx.id}
                   type="button"
                   onClick={() => openQuickModal(tx)}
-                  className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  className="group flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${
-                        tx.type === "transfer"
-                          ? "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
-                          : "bg-slate-100 dark:bg-slate-800"
-                      }`}
-                    >
-                      {tx.type === "transfer" ? (
-                        <ArrowRightLeft className="h-4.5 w-4.5" />
-                      ) : (
-                        <span>{cat?.icon ?? "💸"}</span>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                  <div
+                    className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${
+                      tx.type === "transfer"
+                        ? "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
+                        : "bg-slate-100 dark:bg-slate-800"
+                    }`}
+                  >
+                    {tx.type === "transfer" ? (
+                      <ArrowRightLeft className="h-4.5 w-4.5" />
+                    ) : (
+                      <span>{cat?.icon ?? "💸"}</span>
+                    )}
+                  </div>
+
+                  {/* Nội dung 2 hàng tách bạch: hàng 1 = tiêu đề + số tiền; hàng 2 = ví + ghi chú rộng toàn chiều ngang */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <p className="text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
                           {tx.type === "transfer"
                             ? "Chuyển khoản"
@@ -120,42 +122,43 @@ export function TransactionList({
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400">
-                        <span className="inline-flex shrink-0 items-center gap-1">
-                          {fromW?.name ?? "Ví"}
-                          {tx.type === "transfer" && toW && (
-                            <>
-                              <ArrowRight className="h-3 w-3" />
-                              {toW.name}
-                            </>
-                          )}
-                        </span>
-                        {tx.note && (
-                          <span className="break-words text-slate-400 dark:text-slate-500">
-                            • {tx.note}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="flex shrink-0 items-center gap-2 text-right">
-                    <span
-                      className={`text-sm font-bold whitespace-nowrap tabular-nums ${
-                        tx.type === "income"
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : tx.type === "expense"
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-sky-600 dark:text-sky-400"
-                      }`}
-                    >
-                      {tx.type === "income"
-                        ? `+${formatVnd(tx.amount)}`
-                        : tx.type === "expense"
-                          ? `-${formatVnd(tx.amount)}`
-                          : formatVnd(tx.amount)}
-                    </span>
-                    <Pencil className="hidden h-3.5 w-3.5 text-slate-300 opacity-0 transition group-hover:opacity-100 sm:block dark:text-slate-600" />
+                      <div className="flex shrink-0 items-center gap-1.5 text-right">
+                        <span
+                          className={`text-sm font-bold whitespace-nowrap tabular-nums ${
+                            tx.type === "income"
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : tx.type === "expense"
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-sky-600 dark:text-sky-400"
+                          }`}
+                        >
+                          {tx.type === "income"
+                            ? `+${formatVnd(tx.amount)}`
+                            : tx.type === "expense"
+                              ? `-${formatVnd(tx.amount)}`
+                              : formatVnd(tx.amount)}
+                        </span>
+                        <Pencil className="hidden h-3.5 w-3.5 text-slate-300 opacity-0 transition group-hover:opacity-100 sm:block dark:text-slate-600" />
+                      </div>
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        <span>{fromW?.name ?? "Ví"}</span>
+                        {tx.type === "transfer" && toW && (
+                          <>
+                            <ArrowRight className="h-3 w-3 shrink-0" />
+                            <span>{toW.name}</span>
+                          </>
+                        )}
+                      </span>
+                      {tx.note && (
+                        <span className="break-words text-slate-400 dark:text-slate-500">
+                          • {tx.note}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </button>
               );

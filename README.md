@@ -1,10 +1,10 @@
 # FinFlow — Quản lý Chi tiêu, 6 Chiếc Hũ & Tiết kiệm Sinh lời
 
-**FinFlow** là ứng dụng web quản lý tài chính cá nhân (PWA, tối ưu mobile-first để nhập giao dịch siêu nhanh và desktop để xem báo cáo trực quan), xây dựng bằng **Vite + React + TypeScript + Tailwind CSS + Firebase (Firestore & Auth)**.
+**FinFlow** là ứng dụng web quản lý tài chính cá nhân (PWA, tối ưu mobile-first để nhập giao dịch siêu nhanh và desktop để xem báo cáo trực quan, tương thích đầy đủ Light/Dark mode & bố cục thẻ trên cả iOS Safari và Android Chrome), xây dựng bằng **Vite + React + TypeScript + Tailwind CSS + Firebase (Firestore & Auth)**.
 
 ---
 
-## Tính năng cốt lõi (v1)
+## Tính năng cốt lõi (v1.0.1)
 
 ### 1. Ghi nhận giao dịch siêu nhanh, Đa ví & Cây danh mục
 - **3 loại giao dịch:** **Chi tiêu**, **Thu nhập**, và **Chuyển khoản nội bộ** giữa các ví (không bị tính nhầm thành thu/chi hay chia 6 hũ).
@@ -19,7 +19,7 @@
 
 ### 2. Báo cáo trực quan & Lọc giao dịch
 - **Chu kỳ tháng dương lịch** (ngày 1 → cuối tháng).
-- **Dashboard tổng quan:** Tổng tài sản ròng (`Tổng ví + Tổng tiết kiệm/Túi Thần Tài + Giá trị thị trường Vàng − Dư nợ thẻ tín dụng`), Thu–Chi tháng, **báo cáo Tiền lương & Thu nhập 12 tháng trong năm** (tổng kết thu nhập năm, lương/thưởng theo từng tháng), số dư 6 chiếc hũ, tổng tiến độ lãi tiết kiệm.
+- **Dashboard tổng quan:** Tổng tài sản ròng (`Tổng ví + Tổng tiết kiệm/Túi Thần Tài + Giá trị thị trường Vàng − Dư nợ thẻ tín dụng`), Thu–Chi tháng & **Tổng số dư ví hiện có**, **báo cáo Tiền lương & Thu nhập 12 tháng trong năm** (tổng kết thu nhập năm, lương/thưởng theo từng tháng), số dư 6 chiếc hũ, tổng tiến độ lãi tiết kiệm.
 - **Biểu đồ:**
   - Biểu đồ Donut cơ cấu chi tiêu theo danh mục Cha (nhấn vào danh mục Cha để xem chi tiết danh mục Con).
   - Biểu đồ cột so sánh Thu – Chi 6 / 12 tháng gần nhất.
@@ -27,7 +27,7 @@
 - **Sao lưu dữ liệu:** Xuất danh sách giao dịch ra **CSV** hoặc toàn bộ dữ liệu ra **JSON**.
 
 ### 3. Tiết kiệm theo phương pháp 6 chiếc hũ
-- Mô hình **lớp phân bổ ảo song song với Ví** (cộng dồn số dư liên tục qua các tháng, không cần tách ví vật lý).
+- Mô hình **lớp phân bổ ảo song song với Ví** (cộng dồn số dư liên tục qua các tháng, không cần tách ví vật lý); từng thẻ hũ hiển thị rõ **Số dư hiện tại** kèm diễn giải **Ban đầu / kỳ trước**, **Vào tháng** và **Chi tháng**.
 - Tỷ lệ chuẩn cố định:
   - **NEC — Thiết yếu (55%)**
   - **LTSS — Tiết kiệm dài hạn (10%)**
@@ -36,7 +36,7 @@
   - **FFA — Tự do tài chính (10%)**
   - **GIVE — Cho đi (5%)**
 - Phần dư làm tròn VNĐ khi chia được cộng vào hũ **NEC** để tổng 6 hũ khớp tuyệt đối từng đồng.
-- Mọi giao dịch **Thu nhập** và **số dư ban đầu dương khi khởi tạo ví** đều tự động chia vào 6 hũ. Mọi giao dịch **Chi tiêu** tự động trừ vào hũ gắn với danh mục đã chọn.
+- Mọi giao dịch **Thu nhập** và **số dư ban đầu dương khi khởi tạo hoặc cập nhật số dư ban đầu ví thường** đều tự động chia/điều chỉnh đồng bộ vào 6 hũ. Mọi giao dịch **Chi tiêu** tự động trừ vào hũ gắn với danh mục đã chọn.
 
 ### 4. Tiết kiệm ngân hàng & Túi Thần Tài (MoMo)
 - **Sổ tiết kiệm ngân hàng:** Quản lý nhiều sổ (ngân hàng, tiền gốc, ngày gửi, kỳ hạn/ngày đáo hạn, lãi suất %/năm). Tự động tính tiến độ lãi theo ngày chuẩn `365 ngày/năm`. Hỗ trợ xử lý đáo hạn (**Tất toán về ví**, **Tái tục gốc — nhận lãi về ví**, **Tái tục gốc + lãi**) và **Tất toán trước hạn** (nhập lãi không kỳ hạn hoặc số tiền thực nhận).

@@ -121,7 +121,8 @@ export function WalletsPage() {
     setEditing(w);
     setName(w.name);
     setType(w.type);
-    setInitialBalance(formatCommaDigits(w.balance));
+    const initVal = w.initialBalance ?? 0;
+    setInitialBalance(initVal > 0 ? formatCommaDigits(initVal) : "");
     setCreditLimit(formatCommaDigits(w.creditLimit ?? 30_000_000));
     setStatementDay(String(w.statementDay ?? 20));
     setDueDay(String(w.dueDay ?? 5));
@@ -145,8 +146,10 @@ export function WalletsPage() {
       const dDay = Math.min(31, Math.max(1, Number(dueDay) || 5));
 
       if (editing) {
+        const parsedInit = parseCommaDigits(initialBalance);
         await updateWallet(editing.id, {
           name: name.trim(),
+          initialBalance: parsedInit,
           color,
           ...(editing.type === "credit"
             ? { creditLimit: parsedLimit, statementDay: stmtDay, dueDay: dDay }
@@ -358,9 +361,27 @@ export function WalletsPage() {
                     </button>
                   </div>
                 </div>
-                <p className="mt-4 text-xl font-bold whitespace-nowrap text-slate-900 tabular-nums dark:text-white">
-                  {formatVnd(w.balance)}
-                </p>
+                <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <p className="text-xl font-bold whitespace-nowrap text-slate-900 tabular-nums dark:text-white">
+                      {formatVnd(w.balance)}
+                    </p>
+                    {(w.initialBalance ?? 0) > 0 && (
+                      <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                        Ban đầu: {formatVnd(w.initialBalance)}
+                      </p>
+                    )}
+                  </div>
+                  {(w.initialBalance ?? 0) === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openEdit(w)}
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900"
+                    >
+                      Nhập số dư ban đầu
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -733,27 +754,27 @@ export function WalletsPage() {
             />
           </div>
 
-          {!editing && (
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {type === "credit"
-                  ? "Dư nợ ban đầu (VNĐ)"
-                  : "Số dư ban đầu (VNĐ)"}
-              </label>
-              <AmountInput
-                value={initialBalance}
-                onChange={setInitialBalance}
-                ariaLabel={
-                  type === "credit" ? "Dư nợ ban đầu" : "Số dư ban đầu"
-                }
-              />
-              {type !== "credit" && (
-                <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400">
-                  Tự động chia vào 6 chiếc hũ.
-                </p>
-              )}
-            </div>
-          )}
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {type === "credit"
+                ? "Dư nợ ban đầu (VNĐ)"
+                : "Số dư ban đầu (VNĐ)"}
+            </label>
+            <AmountInput
+              value={initialBalance}
+              onChange={setInitialBalance}
+              ariaLabel={
+                type === "credit" ? "Dư nợ ban đầu" : "Số dư ban đầu"
+              }
+            />
+            {type !== "credit" && (
+              <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                {editing
+                  ? "Tự động cập nhật chênh lệch vào số dư ví & 6 chiếc hũ."
+                  : "Tự động chia vào 6 chiếc hũ."}
+              </p>
+            )}
+          </div>
 
           {type === "credit" && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

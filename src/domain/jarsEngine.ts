@@ -70,3 +70,18 @@ export function applyJarDelta(
 export function sumJarBalances(balances: JarBalances): number {
   return JARS_ORDER.reduce((sum, id: JarId) => sum + (balances[id] ?? 0), 0);
 }
+
+/**
+ * Tính chênh lệch 6 hũ khi người dùng cập nhật Số dư ban đầu của ví thường
+ * (hoàn tác phần chia của oldInitial rồi áp dụng phần chia của newInitial để không lệch 1 đồng làm tròn).
+ */
+export function computeInitialBalanceJarDelta(
+  oldInitial: number,
+  newInitial: number,
+): JarBalances {
+  const oldSplit =
+    oldInitial > 0 ? splitAmountIntoJars(oldInitial) : createEmptyJarBalances();
+  const newSplit =
+    newInitial > 0 ? splitAmountIntoJars(newInitial) : createEmptyJarBalances();
+  return applyJarDelta(invertJarDelta(oldSplit), newSplit);
+}

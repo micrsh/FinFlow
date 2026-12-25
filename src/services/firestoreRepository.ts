@@ -14,6 +14,7 @@ import { DEFAULT_CATEGORIES } from "../constants/defaultCategories";
 import { addMonths, generateId, getMonthKey } from "../domain/format";
 import {
   applyJarDelta,
+  computeInitialBalanceJarDelta,
   computeTransactionJarDelta,
   createEmptyJarBalances,
   invertJarDelta,
@@ -330,7 +331,57 @@ export class FirestoreFinanceRepository implements FinanceRepository {
     walletId: string,
     patch: UpdateWalletInput,
   ): Promise<void> {
-    await updateDoc(userDoc(this.db, userId, "wallets", walletId), stripUndefined(patch));
+    const walletRef = userDoc(this.db, userId, "wallets", walletId);
+
+    if (patch.initialBalance === undefined) {
+      await updateDoc(walletRef, stripUndefined(patch));
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const profileRef = userProfileRef(this.db, userId);
+
+    await runTransaction(this.db, async (trx) => {
+      const wSnap = await trx.get(walletRef);
+      if (!wSnap.exists()) throw new Error("Ví không tồn tại.");
+      const prev = wSnap.data() as Wallet;
+
+      const oldInitial = Math.round(prev.initialBalance ?? 0);
+      const newInitial = Math.max(0, Math.round(patch.initialBalance ?? 0));
+      const delta = newInitial - oldInitial;
+      const nextBalance = Math.round(prev.balance + delta);
+
+      const profileSnap =
+        prev.type !== "credit" && delta !== 0 ? await trx.get(profileRef) : null;
+
+      trx.update(
+        walletRef,
+        stripUndefined({
+          ...patch,
+          initialBalance: newInitial,
+          balance: nextBalance,
+        }),
+      );
+
+      if (prev.type !== "credit" && delta !== 0) {
+        const profile = (profileSnap?.data() as UserProfile | undefined) ?? {
+          initialized: true,
+          lastUsedWalletId: walletId,
+          jarBalances: createEmptyJarBalances(),
+          updatedAt: now,
+        };
+        const jarDelta = computeInitialBalanceJarDelta(oldInitial, newInitial);
+        trx.set(
+          profileRef,
+          {
+            ...profile,
+            jarBalances: applyJarDelta(profile.jarBalances, jarDelta),
+            updatedAt: now,
+          },
+          { merge: true },
+        );
+      }
+    });
   }
 
   async deleteWallet(userId: string, walletId: string): Promise<void> {

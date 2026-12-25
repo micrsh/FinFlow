@@ -144,6 +144,11 @@
     color: inherit;
   }
 
+  /* Khắc phục UA stylesheet của Chrome/Android (button { align-items: flex-start }) làm co cụm thẻ flex-col */
+  button {
+    align-items: stretch;
+  }
+
   select option {
     @apply bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100;
   }

@@ -15,6 +15,7 @@ export type UpdateWalletInput = Partial<
   Pick<
     Wallet,
     | "name"
+    | "initialBalance"
     | "creditLimit"
     | "statementDay"
     | "dueDay"

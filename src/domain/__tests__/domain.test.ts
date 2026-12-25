@@ -6,6 +6,7 @@ import {
 } from "../format";
 import {
   applyJarDelta,
+  computeInitialBalanceJarDelta,
   computeTransactionJarDelta,
   createEmptyJarBalances,
   invertJarDelta,
@@ -94,6 +95,22 @@ describe("6 Jars Engine (55/10/10/10/10/5)", () => {
 
     jars = applyJarDelta(jars, invertJarDelta(expDelta));
     expect(jars.PLAY).toBe(1_000_000);
+  });
+
+  it("recalculates 6 jars without rounding drift when editing wallet initialBalance", () => {
+    let jars = createEmptyJarBalances();
+    // Nhập số dư ban đầu lần 1: 123.457 đ
+    jars = applyJarDelta(jars, computeInitialBalanceJarDelta(0, 123_457));
+    expect(sumJarBalances(jars)).toBe(123_457);
+
+    // Sửa số dư ban đầu lên 5.000.000 đ
+    jars = applyJarDelta(jars, computeInitialBalanceJarDelta(123_457, 5_000_000));
+    expect(jars).toEqual(splitAmountIntoJars(5_000_000));
+    expect(sumJarBalances(jars)).toBe(5_000_000);
+
+    // Đưa về 0 đ
+    jars = applyJarDelta(jars, computeInitialBalanceJarDelta(5_000_000, 0));
+    expect(jars).toEqual(createEmptyJarBalances());
   });
 });
 
