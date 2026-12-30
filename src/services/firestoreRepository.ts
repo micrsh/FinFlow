@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   runTransaction,
   setDoc,
@@ -21,7 +22,11 @@ import {
   splitAmountIntoJars,
 } from "../domain/jarsEngine";
 import {
+  applyWalletReconciliationPlan,
+  assertNonNegativeNormalWallet,
+  computeFlexibleFundNetWalletDeductions,
   computeWalletBalanceDeltas,
+  computeWalletReconciliationPlan,
   invertWalletDeltas,
   mergeWalletDeltas,
 } from "../domain/walletDelta";
@@ -112,8 +117,34 @@ export class FirestoreFinanceRepository implements FinanceRepository {
     };
 
     let loaded = 0;
+    let disposed = false;
+    let healing = false;
+    let healTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleAutoHeal = () => {
+      if (disposed || healing) return;
+      if (healTimer) clearTimeout(healTimer);
+      healTimer = setTimeout(() => {
+        healTimer = null;
+        if (disposed || healing) return;
+        healing = true;
+        this.healWalletsInFirestore(userId)
+          .catch(() => {
+            // Bỏ qua lỗi mạng tạm thời, lần đồng bộ sau sẽ tự đối soát lại
+          })
+          .finally(() => {
+            healing = false;
+          });
+      }, 350);
+    };
+
     const emit = () => {
       if (loaded >= 7) {
+        const plan = computeWalletReconciliationPlan(state);
+        const reconciled = applyWalletReconciliationPlan(state, plan);
+        if (plan.hasChanges) {
+          scheduleAutoHeal();
+        }
         onData({
           profile: {
             ...state.profile,
@@ -122,12 +153,12 @@ export class FirestoreFinanceRepository implements FinanceRepository {
               ? { ...state.profile.goldMarketPrices }
               : undefined,
           },
-          wallets: [...state.wallets],
+          wallets: [...reconciled.wallets],
           categories: [...state.categories],
           transactions: [...state.transactions],
-          bankSavings: [...state.bankSavings],
-          flexibleSavings: [...state.flexibleSavings],
-          goldAssets: [...state.goldAssets],
+          bankSavings: [...reconciled.bankSavings],
+          flexibleSavings: [...reconciled.flexibleSavings],
+          goldAssets: [...reconciled.goldAssets],
         });
       }
     };
@@ -231,8 +262,85 @@ export class FirestoreFinanceRepository implements FinanceRepository {
     ];
 
     return () => {
+      disposed = true;
+      if (healTimer) clearTimeout(healTimer);
       for (const unsub of unsubs) unsub();
     };
+  }
+
+  /**
+   * Đọc lại bản chụp đầy đủ từ Firestore và tự động chữa lành nếu số dư ví thường bị lệch âm
+   * hoặc có khoản Tiết kiệm / Túi Thần Tài / Vàng cũ lỡ trừ vượt số dư ví.
+   */
+  private async healWalletsInFirestore(userId: string): Promise<void> {
+    const [wSnap, txSnap, bsSnap, fsSnap, goldSnap] = await Promise.all([
+      getDocs(userCol(this.db, userId, "wallets")),
+      getDocs(userCol(this.db, userId, "transactions")),
+      getDocs(userCol(this.db, userId, "bankSavings")),
+      getDocs(userCol(this.db, userId, "flexibleSavings")),
+      getDocs(userCol(this.db, userId, "goldAssets")),
+    ]);
+
+    const wallets = wSnap.docs.map((d) => ({ ...(d.data() as Wallet), id: d.id }));
+    const transactions = txSnap.docs.map((d) => ({
+      ...(d.data() as Transaction),
+      id: d.id,
+    }));
+    const bankSavings = bsSnap.docs.map((d) => ({
+      ...(d.data() as BankSaving),
+      id: d.id,
+    }));
+    const flexibleSavings = fsSnap.docs.map((d) => ({
+      ...(d.data() as FlexibleSaving),
+      id: d.id,
+    }));
+    const goldAssets = goldSnap.docs.map((d) => ({
+      ...(d.data() as GoldAsset),
+      id: d.id,
+    }));
+
+    const plan = computeWalletReconciliationPlan({
+      wallets,
+      transactions,
+      bankSavings,
+      flexibleSavings,
+      goldAssets,
+    });
+    if (!plan.hasChanges) return;
+
+    const batch = writeBatch(this.db);
+    for (const [wid, nextBal] of Object.entries(plan.walletBalanceUpdates)) {
+      batch.update(userDoc(this.db, userId, "wallets", wid), {
+        balance: nextBal,
+      });
+    }
+    for (const sid of plan.bankSavingIdsToMarkExisting) {
+      batch.update(userDoc(this.db, userId, "bankSavings", sid), {
+        isExisting: true,
+        sourceWalletId: null,
+      });
+    }
+    for (const [fid, entryIds] of Object.entries(
+      plan.flexibleEntriesToMarkExisting,
+    )) {
+      const fund = flexibleSavings.find((f) => f.id === fid);
+      if (fund && entryIds.length > 0) {
+        const set = new Set(entryIds);
+        const nextEntries = (fund.entries ?? []).map((e) =>
+          set.has(e.id) ? { ...e, isExisting: true, linkedWalletId: null } : e,
+        );
+        batch.update(userDoc(this.db, userId, "flexibleSavings", fid), {
+          entries: stripUndefined(nextEntries),
+        });
+      }
+    }
+    for (const gid of plan.goldAssetIdsToMarkExisting) {
+      batch.update(userDoc(this.db, userId, "goldAssets", gid), {
+        isExisting: true,
+        sourceWalletId: null,
+      });
+    }
+    await batch.commit();
   }
 
   async ensureInitialized(userId: string): Promise<void> {
@@ -290,8 +398,8 @@ export class FirestoreFinanceRepository implements FinanceRepository {
     const wallet: Wallet = {
       ...input,
       id,
-      balance: Math.round(input.balance),
-      initialBalance: Math.round(input.initialBalance),
+      balance: Math.max(0, Math.round(input.balance)),
+      initialBalance: Math.max(0, Math.round(input.initialBalance)),
       createdAt: now,
     };
 
@@ -352,6 +460,9 @@ export class FirestoreFinanceRepository implements FinanceRepository {
       const newInitial = Math.max(0, Math.round(patch.initialBalance ?? 0));
       const delta = newInitial - oldInitial;
       const nextBalance = Math.round(prev.balance + delta);
+      if (delta < 0) {
+        assertNonNegativeNormalWallet(prev, nextBalance, prev.balance);
+      }
 
       const profileSnap =
         prev.type !== "credit" && delta !== 0 ? await trx.get(profileRef) : null;
@@ -453,8 +564,12 @@ export class FirestoreFinanceRepository implements FinanceRepository {
       for (const [wid, delta] of Object.entries(deltas)) {
         const w = walletMap.get(wid);
         if (w) {
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
           trx.update(userDoc(this.db, userId, "wallets", wid), {
-            balance: Math.round(w.balance + delta),
+            balance: nextBalance,
           });
         }
       }
@@ -550,8 +665,12 @@ export class FirestoreFinanceRepository implements FinanceRepository {
       for (const [wid, delta] of Object.entries(netWalletDeltas)) {
         const w = walletMap.get(wid);
         if (w && delta !== 0) {
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
           trx.update(userDoc(this.db, userId, "wallets", wid), {
-            balance: Math.round(w.balance + delta),
+            balance: nextBalance,
           });
         }
       }
@@ -615,8 +734,12 @@ export class FirestoreFinanceRepository implements FinanceRepository {
       for (const [wid, delta] of Object.entries(rollbackDeltas)) {
         const w = walletMap.get(wid);
         if (w && delta !== 0) {
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
           trx.update(userDoc(this.db, userId, "wallets", wid), {
-            balance: Math.round(w.balance + delta),
+            balance: nextBalance,
           });
         }
       }
@@ -651,6 +774,7 @@ export class FirestoreFinanceRepository implements FinanceRepository {
       id,
       principal,
       status: "active",
+      settledWalletId: null,
       settledDate: null,
       settledInterest: null,
       createdAt: now,
@@ -665,7 +789,11 @@ export class FirestoreFinanceRepository implements FinanceRepository {
         if (wSnap.exists()) {
           const w = wSnap.data() as Wallet;
           const delta = w.type === "credit" ? principal : -principal;
-          trx.update(wRef, { balance: Math.round(w.balance + delta) });
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
+          trx.update(wRef, { balance: nextBalance });
         }
       }
       trx.set(savingRef, stripUndefined(saving));
@@ -715,6 +843,7 @@ export class FirestoreFinanceRepository implements FinanceRepository {
         }
         trx.update(savingRef, {
           status: "settled",
+          settledWalletId: input.targetWalletId,
           settledDate: input.settleDate,
           settledInterest: interest,
         });
@@ -780,7 +909,32 @@ export class FirestoreFinanceRepository implements FinanceRepository {
   }
 
   async deleteBankSaving(userId: string, savingId: string): Promise<void> {
-    await deleteDoc(userDoc(this.db, userId, "bankSavings", savingId));
+    const savingRef = userDoc(this.db, userId, "bankSavings", savingId);
+    await runTransaction(this.db, async (trx) => {
+      const sSnap = await trx.get(savingRef);
+      if (!sSnap.exists()) return;
+      const saving = sSnap.data() as BankSaving;
+
+      if (
+        saving.status === "active" &&
+        !saving.isExisting &&
+        saving.sourceWalletId
+      ) {
+        const wRef = userDoc(this.db, userId, "wallets", saving.sourceWalletId);
+        const wSnap = await trx.get(wRef);
+        if (wSnap.exists()) {
+          const w = wSnap.data() as Wallet;
+          const refundDelta =
+            w.type === "credit" ? -saving.principal : saving.principal;
+          const nextBal = Math.round(w.balance + refundDelta);
+          trx.update(wRef, {
+            balance: w.type === "credit" ? Math.max(0, nextBal) : Math.max(0, nextBal),
+          });
+        }
+      }
+
+      trx.delete(savingRef);
+    });
   }
 
   async createFlexibleSaving(
@@ -825,7 +979,11 @@ export class FirestoreFinanceRepository implements FinanceRepository {
         if (wSnap.exists()) {
           const w = wSnap.data() as Wallet;
           const delta = w.type === "credit" ? initAmount : -initAmount;
-          trx.update(wRef, { balance: Math.round(w.balance + delta) });
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
+          trx.update(wRef, { balance: nextBalance });
         }
       }
       trx.set(fundRef, stripUndefined(fund));
@@ -869,7 +1027,11 @@ export class FirestoreFinanceRepository implements FinanceRepository {
         const w = wSnap.data() as Wallet;
         if (entry.type === "deposit" && !entry.isExisting) {
           const delta = w.type === "credit" ? amount : -amount;
-          trx.update(walletRef, { balance: Math.round(w.balance + delta) });
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
+          trx.update(walletRef, { balance: nextBalance });
         } else if (
           entry.type === "withdraw" ||
           entry.type === "interest_withdraw"
@@ -953,7 +1115,31 @@ export class FirestoreFinanceRepository implements FinanceRepository {
   }
 
   async deleteFlexibleSaving(userId: string, fundId: string): Promise<void> {
-    await deleteDoc(userDoc(this.db, userId, "flexibleSavings", fundId));
+    const fundRef = userDoc(this.db, userId, "flexibleSavings", fundId);
+    await runTransaction(this.db, async (trx) => {
+      const fSnap = await trx.get(fundRef);
+      if (!fSnap.exists()) return;
+      const fund = fSnap.data() as FlexibleSaving;
+      const netDeductions = computeFlexibleFundNetWalletDeductions(fund);
+      const walletIds = Object.keys(netDeductions);
+      const wSnaps = await Promise.all(
+        walletIds.map((wid) => trx.get(userDoc(this.db, userId, "wallets", wid))),
+      );
+
+      for (const wSnap of wSnaps) {
+        if (!wSnap.exists()) continue;
+        const w = wSnap.data() as Wallet;
+        const amt = netDeductions[wSnap.id] ?? 0;
+        if (amt > 0) {
+          const refundDelta = w.type === "credit" ? -amt : amt;
+          trx.update(userDoc(this.db, userId, "wallets", wSnap.id), {
+            balance: Math.max(0, Math.round(w.balance + refundDelta)),
+          });
+        }
+      }
+
+      trx.delete(fundRef);
+    });
   }
 
   async createGoldAsset(
@@ -992,7 +1178,11 @@ export class FirestoreFinanceRepository implements FinanceRepository {
         if (wSnap.exists()) {
           const w = wSnap.data() as Wallet;
           const delta = w.type === "credit" ? costBasis : -costBasis;
-          trx.update(wRef, { balance: Math.round(w.balance + delta) });
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
+          trx.update(wRef, { balance: nextBalance });
         }
       }
       trx.set(goldRef, lot);
@@ -1024,11 +1214,54 @@ export class FirestoreFinanceRepository implements FinanceRepository {
           : prev.buyPricePerChi ?? null;
       const nextCostBasis =
         nextBuyPrice != null ? Math.round(nextQty * nextBuyPrice) : null;
+      const nextIsExisting =
+        patch.isExisting !== undefined ? Boolean(patch.isExisting) : prev.isExisting;
+      const nextSourceWalletId = nextIsExisting
+        ? null
+        : patch.sourceWalletId !== undefined
+          ? patch.sourceWalletId
+          : prev.sourceWalletId ?? null;
+
+      // Tính chênh lệch hoàn trả / trừ thêm trên ví nguồn
+      const walletNetChange: Record<string, number> = {};
+      if (!prev.isExisting && prev.sourceWalletId && (prev.costBasis ?? 0) > 0) {
+        walletNetChange[prev.sourceWalletId] =
+          (walletNetChange[prev.sourceWalletId] ?? 0) + Math.round(prev.costBasis!);
+      }
+      if (!nextIsExisting && nextSourceWalletId && (nextCostBasis ?? 0) > 0) {
+        walletNetChange[nextSourceWalletId] =
+          (walletNetChange[nextSourceWalletId] ?? 0) - Math.round(nextCostBasis!);
+      }
+
+      const affectedWalletIds = Object.keys(walletNetChange).filter(
+        (wid) => walletNetChange[wid] !== 0,
+      );
+      const wSnaps = await Promise.all(
+        affectedWalletIds.map((wid) =>
+          trx.get(userDoc(this.db, userId, "wallets", wid)),
+        ),
+      );
+
+      for (const wSnap of wSnaps) {
+        if (!wSnap.exists()) continue;
+        const w = wSnap.data() as Wallet;
+        const cashFlow = walletNetChange[wSnap.id]; // + là hoàn tiền vào ví, - là trừ tiền ví
+        const delta = w.type === "credit" ? -cashFlow : cashFlow;
+        const nextBalance = Math.round(w.balance + delta);
+        if (delta < 0) {
+          assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+        }
+        trx.update(userDoc(this.db, userId, "wallets", wSnap.id), {
+          balance: Math.max(0, nextBalance),
+        });
+      }
 
       trx.update(
         goldRef,
         stripUndefined({
           ...patch,
+          isExisting: nextIsExisting,
+          sourceWalletId: nextSourceWalletId,
           quantityChi: nextQty,
           buyPricePerChi: nextBuyPrice,
           costBasis: nextCostBasis,
@@ -1044,7 +1277,27 @@ export class FirestoreFinanceRepository implements FinanceRepository {
   }
 
   async deleteGoldAsset(userId: string, goldId: string): Promise<void> {
-    await deleteDoc(userDoc(this.db, userId, "goldAssets", goldId));
+    const goldRef = userDoc(this.db, userId, "goldAssets", goldId);
+    await runTransaction(this.db, async (trx) => {
+      const snap = await trx.get(goldRef);
+      if (!snap.exists()) return;
+      const lot = snap.data() as GoldAsset;
+
+      if (!lot.isExisting && lot.sourceWalletId && (lot.costBasis ?? 0) > 0) {
+        const wRef = userDoc(this.db, userId, "wallets", lot.sourceWalletId);
+        const wSnap = await trx.get(wRef);
+        if (wSnap.exists()) {
+          const w = wSnap.data() as Wallet;
+          const cost = Math.round(lot.costBasis!);
+          const refundDelta = w.type === "credit" ? -cost : cost;
+          trx.update(wRef, {
+            balance: Math.max(0, Math.round(w.balance + refundDelta)),
+          });
+        }
+      }
+
+      trx.delete(goldRef);
+    });
   }
 
   async updateGoldMarketPrices(

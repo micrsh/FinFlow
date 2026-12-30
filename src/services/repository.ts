@@ -37,7 +37,7 @@ export type NewTransactionInput = Omit<
 
 export type NewBankSavingInput = Omit<
   BankSaving,
-  "id" | "status" | "settledDate" | "settledInterest" | "createdAt"
+  "id" | "status" | "settledWalletId" | "settledDate" | "settledInterest" | "createdAt"
 >;
 
 export type NewFlexibleSavingInput = Omit<
@@ -73,6 +73,7 @@ export type UpdateGoldAssetInput = Partial<
     | "purchaseDate"
     | "buyPricePerChi"
     | "isExisting"
+    | "sourceWalletId"
     | "note"
   >
 >;

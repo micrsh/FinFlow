@@ -4,7 +4,7 @@
 
 ---
 
-## Tính năng cốt lõi (v1.0.2)
+## Tính năng cốt lõi (v1.0.3)
 
 ### 0. Hướng dẫn người dùng mới (Interactive Onboarding Tour — 6 bước)
 - **Tự động khởi chạy cho tài khoản mới:** Khi người dùng tạo tài khoản mới và vào màn hình chính lần đầu, ứng dụng tự bật Tour tương tác 6 bước đi qua các màn hình thực tế (**Tổng quan → Ví & Thẻ → Nút `+` Ghi giao dịch nhanh → 6 Chiếc Hũ → Tiết kiệm & Vàng → Báo cáo & Danh mục**).
@@ -17,7 +17,7 @@
   - Nút `+` nổi cố định ở mọi màn hình (phím tắt `N` trên desktop) và nút **Cài app** (PWA) cho điện thoại Android/iOS.
   - Ô nhập số tiền chỉ nhận chữ số, tự động phân tách hàng nghìn bằng dấu phẩy (`50,000`, `100,000`), kèm nút `000` và mệnh giá gợi ý; ngày giao dịch hiển thị thống nhất theo định dạng `DD/MM/YYYY`.
   - Tự nhớ ví dùng gần nhất, ưu tiên danh mục hay dùng lên đầu; sửa hoặc xóa giao dịch cũ tự động hoàn tác và cập nhật lại số dư ví & 6 chiếc hũ bằng Firestore Transaction.
-- **Đa ví & Tài khoản:** Tiền mặt, Tài khoản ngân hàng, Ví điện tử và **Thẻ tín dụng**.
+- **Đa ví & Tài khoản:** Tiền mặt, Tài khoản ngân hàng, Ví điện tử (ràng buộc số dư luôn `>= 0 đ`, tự động chặn khi chi/chuyển vượt số dư khả dụng và tự động đối soát số dư chuẩn theo luồng giao dịch) và **Thẻ tín dụng**.
   - **Thẻ tín dụng:** Hỗ trợ chọn **Ngày sao kê** & **Ngày đến hạn từ 1 đến 31** (tự động quy về ngày cuối tháng với tháng 2/4/6/9/11). Tách rõ **Kỳ sao kê vừa chốt** (số chốt sao kê, đã thanh toán, còn cần thanh toán, nút **Khớp số sao kê** thủ công, nút **Trả nợ sao kê** điền sẵn thông tin chuyển khoản) và **Chi tiêu kỳ mới (chưa lên sao kê)**.
   - **Thông báo Web Push PWA tự động (FCM + Cloud Functions):** Tự động gửi thông báo lúc **08:30 sáng hằng ngày (giờ VN)** vào các mốc **trước 5 ngày, 3 ngày, 1 ngày và đúng ngày đến hạn** khi còn dư nợ sao kê (tự ngừng nhắc khi đã trả đủ), hỗ trợ đa thiết bị (Android, iOS PWA, Desktop) kèm banner cảnh báo ngay trong app.
 - **Cây danh mục 2 cấp (Cha → Con):** Khởi tạo sẵn bộ danh mục tiếng Việt gắn sẵn với 6 hũ; hỗ trợ thêm, sửa và ẩn/hiện (ẩn danh mục không làm mất lịch sử giao dịch cũ).
@@ -54,7 +54,7 @@
   - Mua vàng mới từ ví là chuyển đổi tài sản (trừ tiền ví nguồn, không tính Chi tiêu và không trừ 6 hũ).
 - **Liên kết kế toán:**
   - Gửi/nạp/rút gốc giữa Ví và Tiết kiệm được tính là Chuyển khoản nội bộ (không tính là Chi tiêu, giữ nguyên Tổng tài sản).
-  - Hỗ trợ nhập khoản gửi có sẵn từ trước khi dùng app (không trừ vào ví hiện tại).
+  - Hỗ trợ nhập khoản gửi/vàng có sẵn từ trước khi dùng app (mặc định bật sẵn khi thêm mới để tránh trừ nhầm vào ví); khi xóa hoặc đổi sang *"Khoản có sẵn"*, tiền gốc đã trích tự động hoàn lại ví nguồn.
   - Tiền lãi phát sinh cập nhật liên tục ở Tiến độ lãi & Tổng tài sản; chỉ ghi nhận thành giao dịch **Thu nhập** (và tự chia 6 hũ) khi tất toán sổ hoặc rút lãi về ví.
 
 ---
@@ -141,6 +141,11 @@ Xem chi tiết tại [`.env.example`](.env.example). Tất cả biến đều d�
 ---
 
 ## Lịch sử phiên bản (Changelog)
+
+### `v1.0.3`
+- **Bảo vệ số dư ví thường `>= 0`:** Chặn mọi thao tác Chi tiêu, Chuyển khoản, sửa/xóa giao dịch hoặc trích ví mở Tiết kiệm / nạp Túi Thần Tài / mua Vàng vượt quá số dư khả dụng của ví thường (`Tiền mặt`, `Tài khoản ngân hàng`, `Ví điện tử`) và thông báo rõ số dư hiện có.
+- **Tự động đối soát & chữa lành số dư ví chuẩn:** Tự động đối chiếu `Số dư ban đầu + Luồng giao dịch thực tế` ngay khi tải dữ liệu để khôi phục số dư dương chuẩn trên Firestore nếu dữ liệu cũ từng bị lệch âm (không cần nút bấm thủ công).
+- **Hoàn tiền gốc khi xóa/sửa & Mặc định bật *"Khoản có sẵn"*:** Mặc định bật sẵn **"Khoản có sẵn (không trừ ví)"** (và ưu tiên chọn ví có số dư cao nhất khi bỏ chọn) khi thêm Sổ tiết kiệm, Túi Thần Tài hoặc Vàng; tự động hoàn trả đúng tiền gốc / giá vốn về ví nguồn khi xóa hoặc chuyển sang *"Khoản có sẵn"*.
 
 ### `v1.0.2`
 - **Tour hướng dẫn người dùng mới (Interactive Onboarding Tour — 6 bước):** Tự động bật 1 lần cho tài khoản mới tạo (lưu đồng bộ `onboardingCompleted` trên Firestore `users/{uid}/meta/profile`), tự chuyển qua các màn hình thực tế với thẻ hướng dẫn nổi gọn ở cạnh dưới, làm nổi bật nút `+` Ghi nhanh, kèm nút **"Nhập số dư ví ban đầu"** mở thẳng popup cập nhật ví ở bước cuối và nút **`?` (Hướng dẫn)** trên Header/Sidebar để xem lại bất cứ lúc nào.

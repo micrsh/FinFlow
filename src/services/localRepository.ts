@@ -9,7 +9,11 @@ import {
   splitAmountIntoJars,
 } from "../domain/jarsEngine";
 import {
+  applyWalletReconciliationPlan,
+  assertNonNegativeNormalWallet,
+  computeFlexibleFundNetWalletDeductions,
   computeWalletBalanceDeltas,
+  computeWalletReconciliationPlan,
   invertWalletDeltas,
   mergeWalletDeltas,
 } from "../domain/walletDelta";
@@ -110,7 +114,15 @@ export class LocalFinanceRepository implements FinanceRepository {
       this.listeners.set(userId, set);
     }
     set.add(onData);
-    onData(structuredClone(this.read(userId)));
+    const current = this.read(userId);
+    const plan = computeWalletReconciliationPlan(current);
+    if (plan.hasChanges) {
+      const healed = applyWalletReconciliationPlan(current, plan);
+      localStorage.setItem(storageKey(userId), JSON.stringify(healed));
+      onData(structuredClone(healed));
+    } else {
+      onData(structuredClone(current));
+    }
     return () => {
       set?.delete(onData);
     };
@@ -158,8 +170,8 @@ export class LocalFinanceRepository implements FinanceRepository {
     const wallet: Wallet = {
       ...input,
       id: generateId("w"),
-      balance: Math.round(input.balance),
-      initialBalance: Math.round(input.initialBalance),
+      balance: Math.max(0, Math.round(input.balance)),
+      initialBalance: Math.max(0, Math.round(input.initialBalance)),
       createdAt: now,
     };
     data.wallets.push(wallet);
@@ -189,6 +201,10 @@ export class LocalFinanceRepository implements FinanceRepository {
       const oldInitial = Math.round(w.initialBalance ?? 0);
       const newInitial = Math.max(0, Math.round(patch.initialBalance));
       const delta = newInitial - oldInitial;
+      const nextBalance = Math.round(w.balance + delta);
+      if (delta < 0) {
+        assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+      }
       if (w.type !== "credit" && delta !== 0) {
         const jarDelta = computeInitialBalanceJarDelta(oldInitial, newInitial);
         data.profile.jarBalances = applyJarDelta(
@@ -201,7 +217,7 @@ export class LocalFinanceRepository implements FinanceRepository {
         ...w,
         ...patch,
         initialBalance: newInitial,
-        balance: Math.round(w.balance + delta),
+        balance: nextBalance,
       };
     });
     this.write(userId, data);
@@ -258,9 +274,15 @@ export class LocalFinanceRepository implements FinanceRepository {
       data.wallets.map((w) => [w.id, w.type]),
     );
     const deltas = computeWalletBalanceDeltas(tx, typeMap);
-    data.wallets = data.wallets.map((w) =>
-      deltas[w.id] ? { ...w, balance: Math.round(w.balance + deltas[w.id]) } : w,
-    );
+    data.wallets = data.wallets.map((w) => {
+      const delta = deltas[w.id];
+      if (!delta) return w;
+      const nextBalance = Math.round(w.balance + delta);
+      if (delta < 0) {
+        assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+      }
+      return { ...w, balance: nextBalance };
+    });
 
     data.profile.jarBalances = applyJarDelta(
       data.profile.jarBalances,
@@ -304,11 +326,15 @@ export class LocalFinanceRepository implements FinanceRepository {
       invertWalletDeltas(computeWalletBalanceDeltas(oldTx, typeMap)),
       computeWalletBalanceDeltas(updatedTx, typeMap),
     );
-    data.wallets = data.wallets.map((w) =>
-      netDeltas[w.id]
-        ? { ...w, balance: Math.round(w.balance + netDeltas[w.id]) }
-        : w,
-    );
+    data.wallets = data.wallets.map((w) => {
+      const delta = netDeltas[w.id];
+      if (!delta) return w;
+      const nextBalance = Math.round(w.balance + delta);
+      if (delta < 0) {
+        assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+      }
+      return { ...w, balance: nextBalance };
+    });
 
     const rollbackJar = invertJarDelta(computeTransactionJarDelta(oldTx));
     const nextJar = computeTransactionJarDelta(updatedTx);
@@ -335,11 +361,15 @@ export class LocalFinanceRepository implements FinanceRepository {
     const rollbackDeltas = invertWalletDeltas(
       computeWalletBalanceDeltas(oldTx, typeMap),
     );
-    data.wallets = data.wallets.map((w) =>
-      rollbackDeltas[w.id]
-        ? { ...w, balance: Math.round(w.balance + rollbackDeltas[w.id]) }
-        : w,
-    );
+    data.wallets = data.wallets.map((w) => {
+      const delta = rollbackDeltas[w.id];
+      if (!delta) return w;
+      const nextBalance = Math.round(w.balance + delta);
+      if (delta < 0) {
+        assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+      }
+      return { ...w, balance: nextBalance };
+    });
     data.profile.jarBalances = applyJarDelta(
       data.profile.jarBalances,
       invertJarDelta(computeTransactionJarDelta(oldTx)),
@@ -361,6 +391,7 @@ export class LocalFinanceRepository implements FinanceRepository {
       id: generateId("bs"),
       principal,
       status: "active",
+      settledWalletId: null,
       settledDate: null,
       settledInterest: null,
       createdAt: now,
@@ -370,7 +401,11 @@ export class LocalFinanceRepository implements FinanceRepository {
       data.wallets = data.wallets.map((w) => {
         if (w.id !== saving.sourceWalletId) return w;
         const delta = w.type === "credit" ? principal : -principal;
-        return { ...w, balance: Math.round(w.balance + delta) };
+        const nextBalance = Math.round(w.balance + delta);
+        if (delta < 0) {
+          assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+        }
+        return { ...w, balance: nextBalance };
       });
     }
 
@@ -402,6 +437,7 @@ export class LocalFinanceRepository implements FinanceRepository {
         return { ...w, balance: Math.round(w.balance + delta) };
       });
       saving.status = "settled";
+      saving.settledWalletId = input.targetWalletId;
       saving.settledDate = input.settleDate;
       saving.settledInterest = interest;
     } else if (input.mode === "renew_principal") {
@@ -454,6 +490,23 @@ export class LocalFinanceRepository implements FinanceRepository {
 
   async deleteBankSaving(userId: string, savingId: string): Promise<void> {
     const data = this.read(userId);
+    const saving = data.bankSavings.find((s) => s.id === savingId);
+    if (
+      saving &&
+      saving.status === "active" &&
+      !saving.isExisting &&
+      saving.sourceWalletId
+    ) {
+      data.wallets = data.wallets.map((w) => {
+        if (w.id !== saving.sourceWalletId) return w;
+        const refundDelta =
+          w.type === "credit" ? -saving.principal : saving.principal;
+        return {
+          ...w,
+          balance: Math.max(0, Math.round(w.balance + refundDelta)),
+        };
+      });
+    }
     data.bankSavings = data.bankSavings.filter((s) => s.id !== savingId);
     this.write(userId, data);
   }
@@ -482,7 +535,11 @@ export class LocalFinanceRepository implements FinanceRepository {
         data.wallets = data.wallets.map((w) => {
           if (w.id !== input.sourceWalletId) return w;
           const delta = w.type === "credit" ? initAmount : -initAmount;
-          return { ...w, balance: Math.round(w.balance + delta) };
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
+          return { ...w, balance: nextBalance };
         });
       }
     }
@@ -525,7 +582,11 @@ export class LocalFinanceRepository implements FinanceRepository {
         if (w.id !== entry.linkedWalletId) return w;
         if (entry.type === "deposit" && !entry.isExisting) {
           const delta = w.type === "credit" ? amount : -amount;
-          return { ...w, balance: Math.round(w.balance + delta) };
+          const nextBalance = Math.round(w.balance + delta);
+          if (delta < 0) {
+            assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+          }
+          return { ...w, balance: nextBalance };
         }
         if (entry.type === "withdraw" || entry.type === "interest_withdraw") {
           const delta = w.type === "credit" ? -amount : amount;
@@ -585,6 +646,19 @@ export class LocalFinanceRepository implements FinanceRepository {
 
   async deleteFlexibleSaving(userId: string, fundId: string): Promise<void> {
     const data = this.read(userId);
+    const fund = data.flexibleSavings.find((f) => f.id === fundId);
+    if (fund) {
+      const netDeductions = computeFlexibleFundNetWalletDeductions(fund);
+      data.wallets = data.wallets.map((w) => {
+        const amt = netDeductions[w.id] ?? 0;
+        if (amt <= 0) return w;
+        const refundDelta = w.type === "credit" ? -amt : amt;
+        return {
+          ...w,
+          balance: Math.max(0, Math.round(w.balance + refundDelta)),
+        };
+      });
+    }
     data.flexibleSavings = data.flexibleSavings.filter((f) => f.id !== fundId);
     this.write(userId, data);
   }
@@ -620,7 +694,11 @@ export class LocalFinanceRepository implements FinanceRepository {
       data.wallets = data.wallets.map((w) => {
         if (w.id !== lot.sourceWalletId) return w;
         const delta = w.type === "credit" ? costBasis : -costBasis;
-        return { ...w, balance: Math.round(w.balance + delta) };
+        const nextBalance = Math.round(w.balance + delta);
+        if (delta < 0) {
+          assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+        }
+        return { ...w, balance: nextBalance };
       });
     }
 
@@ -635,38 +713,87 @@ export class LocalFinanceRepository implements FinanceRepository {
     patch: UpdateGoldAssetInput,
   ): Promise<void> {
     const data = this.read(userId);
+    const prev = data.goldAssets.find((g) => g.id === goldId);
+    if (!prev) throw new Error("Lô vàng không tồn tại.");
+
     const now = new Date().toISOString();
-    data.goldAssets = data.goldAssets.map((g) => {
-      if (g.id !== goldId) return g;
-      const nextQty =
-        patch.quantityChi !== undefined
-          ? Math.round((Number(patch.quantityChi) || 0) * 1000) / 1000
-          : g.quantityChi;
-      const nextBuyPrice =
-        patch.buyPricePerChi !== undefined
-          ? patch.buyPricePerChi != null && patch.buyPricePerChi > 0
-            ? Math.round(patch.buyPricePerChi)
-            : null
-          : g.buyPricePerChi ?? null;
-      return {
-        ...g,
-        ...patch,
-        quantityChi: nextQty,
-        buyPricePerChi: nextBuyPrice,
-        costBasis: nextBuyPrice != null ? Math.round(nextQty * nextBuyPrice) : null,
-        purchaseDate:
-          patch.purchaseDate !== undefined
-            ? patch.purchaseDate || null
-            : g.purchaseDate ?? null,
-        note: patch.note !== undefined ? patch.note : g.note ?? "",
-        updatedAt: now,
-      };
+    const nextQty =
+      patch.quantityChi !== undefined
+        ? Math.round((Number(patch.quantityChi) || 0) * 1000) / 1000
+        : prev.quantityChi;
+    const nextBuyPrice =
+      patch.buyPricePerChi !== undefined
+        ? patch.buyPricePerChi != null && patch.buyPricePerChi > 0
+          ? Math.round(patch.buyPricePerChi)
+          : null
+        : prev.buyPricePerChi ?? null;
+    const nextCostBasis =
+      nextBuyPrice != null ? Math.round(nextQty * nextBuyPrice) : null;
+    const nextIsExisting =
+      patch.isExisting !== undefined ? Boolean(patch.isExisting) : prev.isExisting;
+    const nextSourceWalletId = nextIsExisting
+      ? null
+      : patch.sourceWalletId !== undefined
+        ? patch.sourceWalletId
+        : prev.sourceWalletId ?? null;
+
+    const walletNetChange: Record<string, number> = {};
+    if (!prev.isExisting && prev.sourceWalletId && (prev.costBasis ?? 0) > 0) {
+      walletNetChange[prev.sourceWalletId] =
+        (walletNetChange[prev.sourceWalletId] ?? 0) + Math.round(prev.costBasis!);
+    }
+    if (!nextIsExisting && nextSourceWalletId && (nextCostBasis ?? 0) > 0) {
+      walletNetChange[nextSourceWalletId] =
+        (walletNetChange[nextSourceWalletId] ?? 0) - Math.round(nextCostBasis!);
+    }
+
+    data.wallets = data.wallets.map((w) => {
+      const cashFlow = walletNetChange[w.id];
+      if (!cashFlow) return w;
+      const delta = w.type === "credit" ? -cashFlow : cashFlow;
+      const nextBalance = Math.round(w.balance + delta);
+      if (delta < 0) {
+        assertNonNegativeNormalWallet(w, nextBalance, w.balance);
+      }
+      return { ...w, balance: Math.max(0, nextBalance) };
     });
+
+    data.goldAssets = data.goldAssets.map((g) =>
+      g.id === goldId
+        ? {
+            ...g,
+            ...patch,
+            isExisting: nextIsExisting,
+            sourceWalletId: nextSourceWalletId,
+            quantityChi: nextQty,
+            buyPricePerChi: nextBuyPrice,
+            costBasis: nextCostBasis,
+            purchaseDate:
+              patch.purchaseDate !== undefined
+                ? patch.purchaseDate || null
+                : g.purchaseDate ?? null,
+            note: patch.note !== undefined ? patch.note : g.note ?? "",
+            updatedAt: now,
+          }
+        : g,
+    );
     this.write(userId, data);
   }
 
   async deleteGoldAsset(userId: string, goldId: string): Promise<void> {
     const data = this.read(userId);
+    const lot = data.goldAssets.find((g) => g.id === goldId);
+    if (lot && !lot.isExisting && lot.sourceWalletId && (lot.costBasis ?? 0) > 0) {
+      const cost = Math.round(lot.costBasis!);
+      data.wallets = data.wallets.map((w) => {
+        if (w.id !== lot.sourceWalletId) return w;
+        const refundDelta = w.type === "credit" ? -cost : cost;
+        return {
+          ...w,
+          balance: Math.max(0, Math.round(w.balance + refundDelta)),
+        };
+      });
+    }
     data.goldAssets = data.goldAssets.filter((g) => g.id !== goldId);
     this.write(userId, data);
   }

@@ -597,3 +597,184 @@ describe("Onboarding lifecycle (v1.0.2)", () => {
     }
   });
 });
+
+describe("Non-negative normal wallet protection & auto-reconciliation", () => {
+  it("blocks overspending on normal wallets, refunds on saving/gold delete or edit, and auto-heals legacy negative balances", async () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    });
+
+    try {
+      const { LocalFinanceRepository } = await import(
+        "../../services/localRepository"
+      );
+      const repo = new LocalFinanceRepository();
+      const uid = "wallet_guard_user";
+      await repo.ensureInitialized(uid);
+
+      // 1. Chặn chi tiêu khi ví Tiền mặt đang 0 đ
+      await expect(
+        repo.createTransaction(uid, {
+          type: "expense",
+          amount: 50_000,
+          date: "2026-12-30",
+          walletId: "w_cash_default",
+          categoryId: "cat_exp_food",
+          jarId: "NEC",
+          note: "Chi quá số dư",
+        }),
+      ).rejects.toThrow(/không đủ/);
+
+      // 2. Nạp lương 30tr vào Tài khoản ngân hàng -> trích mua vàng 8.5tr -> sửa thành Vàng có sẵn -> hoàn đủ 30tr
+      await repo.createTransaction(uid, {
+        type: "income",
+        amount: 30_000_000,
+        date: "2026-12-25",
+        walletId: "w_bank_default",
+        categoryId: "cat_inc_salary",
+        note: "Lương",
+      });
+
+      const lot = await repo.createGoldAsset(uid, {
+        goldType: "ring_9999",
+        quantityChi: 1,
+        purchaseDate: "2026-12-26",
+        buyPricePerChi: 8_500_000,
+        isExisting: false,
+        sourceWalletId: "w_bank_default",
+        note: "Mua 1 chỉ",
+      });
+
+      let snapBalance = 0;
+      let unsub = repo.subscribe(
+        uid,
+        (d) => {
+          snapBalance =
+            d.wallets.find((w) => w.id === "w_bank_default")?.balance ?? -1;
+        },
+        () => {},
+      );
+      expect(snapBalance).toBe(21_500_000);
+
+      await repo.updateGoldAsset(uid, lot.id, { isExisting: true });
+      expect(snapBalance).toBe(30_000_000);
+
+      // 3. Mở sổ tiết kiệm 10tr trích từ ví -> xóa sổ -> hoàn đủ 30tr
+      const saving = await repo.createBankSaving(uid, {
+        bankName: "VCB",
+        name: "Sổ 6T",
+        principal: 10_000_000,
+        annualRate: 5.5,
+        startDate: "2026-12-26",
+        termMonths: 6,
+        maturityDate: "2027-06-26",
+        maturityAction: "settle",
+        isExisting: false,
+        sourceWalletId: "w_bank_default",
+      });
+      expect(snapBalance).toBe(20_000_000);
+      await repo.deleteBankSaving(uid, saving.id);
+      expect(snapBalance).toBe(30_000_000);
+      unsub();
+
+      // 4. Dữ liệu cũ bị lệch âm (-20,736,458 đ) do khoản gửi 50tr lỡ đặt isExisting=false -> tự động chữa lành không cần bấm nút
+      const legacyUid = "legacy_negative_user";
+      store.set(
+        `finflow_local_v1_${legacyUid}`,
+        JSON.stringify({
+          profile: {
+            initialized: true,
+            lastUsedWalletId: "w_bank_default",
+            jarBalances: { NEC: 0, LTSS: 0, EDU: 0, PLAY: 0, FFA: 0, GIVE: 0 },
+            updatedAt: "2026-12-30T00:00:00Z",
+          },
+          wallets: [
+            {
+              id: "w_bank_default",
+              name: "Tài khoản ngân hàng",
+              type: "bank",
+              balance: -20_736_458,
+              initialBalance: 0,
+              color: "#0ea5e9",
+              createdAt: "2026-12-24T00:00:00Z",
+            },
+          ],
+          categories: [],
+          transactions: [
+            {
+              id: "tx_inc",
+              type: "income",
+              amount: 30_763_542,
+              date: "2026-12-25",
+              monthKey: "2026-12",
+              walletId: "w_bank_default",
+              note: "Thu nhập",
+              createdAt: "2026-12-25T00:00:00Z",
+              updatedAt: "2026-12-25T00:00:00Z",
+            },
+            {
+              id: "tx_exp",
+              type: "expense",
+              amount: 1_500_000,
+              date: "2026-12-28",
+              monthKey: "2026-12",
+              walletId: "w_bank_default",
+              note: "Đám cưới",
+              createdAt: "2026-12-28T00:00:00Z",
+              updatedAt: "2026-12-28T00:00:00Z",
+            },
+          ],
+          bankSavings: [
+            {
+              id: "bs_legacy",
+              bankName: "VCB",
+              name: "Sổ cũ",
+              principal: 50_000_000,
+              annualRate: 5.5,
+              startDate: "2026-12-01",
+              termMonths: 6,
+              maturityDate: "2027-06-01",
+              maturityAction: "settle",
+              status: "active",
+              isExisting: false,
+              sourceWalletId: "w_bank_default",
+              createdAt: "2026-12-26T00:00:00Z",
+            },
+          ],
+          flexibleSavings: [],
+          goldAssets: [],
+        }),
+      );
+
+      let healedWalletBal = -1;
+      let healedSavingExisting = false;
+      unsub = repo.subscribe(
+        legacyUid,
+        (d) => {
+          healedWalletBal = d.wallets[0].balance;
+          healedSavingExisting = d.bankSavings[0].isExisting;
+        },
+        () => {},
+      );
+      expect(healedWalletBal).toBe(29_263_542);
+      expect(healedSavingExisting).toBe(true);
+      unsub();
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
+  });
+});

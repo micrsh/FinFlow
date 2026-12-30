@@ -172,6 +172,11 @@ export function SavingsPage() {
     [flexActionFund, todayStr],
   );
 
+  const pickDefaultWalletId = () =>
+    normalWallets.slice().sort((a, b) => b.balance - a.balance)[0]?.id ??
+    normalWallets[0]?.id ??
+    "";
+
   const openBankCreate = () => {
     setModalError(null);
     setBankName("Vietcombank");
@@ -181,8 +186,8 @@ export function SavingsPage() {
     setStartDate(todayStr);
     setTermMonths("6");
     setMaturityAction("settle");
-    setIsExistingBank(false);
-    setSourceWalletId(normalWallets[0]?.id ?? "");
+    setIsExistingBank(true);
+    setSourceWalletId(pickDefaultWalletId());
     setBankModalOpen(true);
   };
 
@@ -280,8 +285,8 @@ export function SavingsPage() {
     setFlexDelayStr("1");
     setFlexInitAmountStr("");
     setFlexInitDate(todayStr);
-    setFlexIsExisting(false);
-    setFlexSourceWalletId(normalWallets[0]?.id ?? "");
+    setFlexIsExisting(true);
+    setFlexSourceWalletId(pickDefaultWalletId());
     setFlexModalOpen(true);
   };
 
@@ -325,7 +330,7 @@ export function SavingsPage() {
     setFlexActionFund(fund);
     setFlexActionType(action);
     setFlexActionDate(todayStr);
-    setFlexActionWalletId(normalWallets[0]?.id ?? "");
+    setFlexActionWalletId(pickDefaultWalletId());
     setFlexActionNote(action === "bonus" ? "Thưởng x2 tiền lời MoMo" : "");
     if (action === "reconcile") {
       setFlexActionAmount(formatCommaDigits(sim.currentBalance));

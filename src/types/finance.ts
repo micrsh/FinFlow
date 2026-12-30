@@ -85,6 +85,7 @@ export interface BankSaving {
   status: "active" | "settled";
   isExisting: boolean;
   sourceWalletId?: string | null;
+  settledWalletId?: string | null;
   settledDate?: string | null;
   settledInterest?: number | null;
   note?: string;

@@ -193,17 +193,22 @@ export function GoldAssetsSection() {
     }
   };
 
+  const pickDefaultWalletId = () =>
+    normalWallets.slice().sort((a, b) => b.balance - a.balance)[0]?.id ??
+    normalWallets[0]?.id ??
+    "";
+
   const openCreateLot = () => {
     setModalError(null);
     setEditingLot(null);
     setGoldType("ring_9999");
     setQtyStr("1");
-    setIsExisting(false);
+    setIsExisting(true);
     setUnknownCost(false);
     const defaultPrice = marketPrices?.ring_9999?.buyPricePerChi ?? 0;
     setBuyPriceStr(defaultPrice > 0 ? formatCommaDigits(defaultPrice) : "");
     setPurchaseDate(todayStr);
-    setSourceWalletId(normalWallets[0]?.id ?? "");
+    setSourceWalletId(pickDefaultWalletId());
     setNote("");
     setLotModalOpen(true);
   };
@@ -218,7 +223,7 @@ export function GoldAssetsSection() {
     setUnknownCost(lot.isExisting && !hasCost);
     setBuyPriceStr(hasCost ? formatCommaDigits(lot.buyPricePerChi!) : "");
     setPurchaseDate(lot.purchaseDate ?? todayStr);
-    setSourceWalletId(lot.sourceWalletId ?? normalWallets[0]?.id ?? "");
+    setSourceWalletId(lot.sourceWalletId ?? pickDefaultWalletId());
     setNote(lot.note ?? "");
     setLotModalOpen(true);
   };
@@ -254,6 +259,7 @@ export function GoldAssetsSection() {
           goldType,
           quantityChi: parsedQty,
           isExisting,
+          sourceWalletId: isExisting ? null : sourceWalletId || null,
           purchaseDate: skipCost ? null : purchaseDate || null,
           buyPricePerChi: skipCost ? null : parsedBuyPrice,
           note: note.trim(),
@@ -762,8 +768,8 @@ export function GoldAssetsSection() {
             </>
           )}
 
-          {/* Ví nguồn (chỉ khi tạo giao dịch mua mới từ ví) */}
-          {!editingLot && !isExisting && (
+          {/* Ví nguồn khi mua từ ví (isExisting = false) */}
+          {!isExisting && (
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Trích từ ví (chuyển đổi tài sản)

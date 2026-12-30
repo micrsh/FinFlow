@@ -38,9 +38,9 @@ export function computeNetWorth(
   for (const w of wallets) {
     if (w.isArchived) continue;
     if (w.type === "credit") {
-      creditCardDebtTotal += w.balance;
+      creditCardDebtTotal += Math.max(0, w.balance);
     } else {
-      normalWalletsTotal += w.balance;
+      normalWalletsTotal += Math.max(0, w.balance);
     }
   }
 

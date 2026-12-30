@@ -89,7 +89,7 @@ export function AppShell({
                 FinFlow
               </span>
               <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                v1.0.2
+                v1.0.3
               </span>
             </div>
             <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
@@ -213,7 +213,7 @@ export function AppShell({
             FinFlow
           </span>
           <span className="rounded-md bg-slate-100 px-1 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-            v1.0.2
+            v1.0.3
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
